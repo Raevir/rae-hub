@@ -1,0 +1,71 @@
+// The agreement between the hub and its modules. A module is one of my apps (the calendar, the media
+// server's web app, the FGO page) built on the hub's stack (React, Tailwind, TypeScript) and pulled
+// into the hub as a package from its own repository. The hub draws it inside its frame and gives
+// it services (toasts, navigation, badges) instead of each module bringing its own.
+//
+// A module package exports two entry points:
+//   "<package>/manifest"  the ModuleManifest: small, read when the hub starts (start screen, nav);
+//   "<package>"           default export: the module's screen, a component taking ModuleProps;
+//                         loaded only when the module is opened.
+//
+// Shipped as TypeScript source: the hub's bundler compiles it. Only types and small functions, so a
+// module's repository can depend on it without pulling in the hub.
+import type { ComponentType } from "react";
+
+/**
+ * Version of this contract. A module states the version it was made for; the hub refuses one made
+ * for a different major version instead of failing in odd ways at runtime.
+ */
+export const CONTRACT_VERSION = 1;
+
+/** What the hub knows about a module before opening it. */
+export interface ModuleManifest {
+  /** Short, stable, URL-safe: the module's address in the hub is /m/<id>. */
+  id: string;
+  name: string;
+  /** One line for the start screen. */
+  description?: string;
+  /** An emoji or a short text shown on the module's card. */
+  icon?: string;
+  /** The card's colour, as a CSS colour. */
+  accent?: string;
+  /** CONTRACT_VERSION the module was built against. */
+  contractVersion: number;
+}
+
+/** What a module's screen receives. */
+export interface ModuleProps {
+  host: HostServices;
+  /** The part of the address after /m/<id>, e.g. "/task/42"; "/" for the module's start. */
+  path: string;
+}
+
+/** A module as the hub lists it: its manifest, and how to load its screen. */
+export interface HubModule extends ModuleManifest {
+  load: () => Promise<{ default: ComponentType<ModuleProps> }>;
+}
+
+export type ToastType = "info" | "success" | "warning" | "error";
+
+/** What the hub does for modules, so they don't each bring their own frame, toasts or routing. */
+export interface HostServices {
+  /** A short message in the hub's toasts. */
+  toast(message: string, type?: ToastType): void;
+  /** Goes to a path in the hub, e.g. "/" or "/m/calendar/task/42". */
+  navigate(path: string): void;
+  /** A number on the module's card and navigation entry (e.g. overdue tasks); null hides it. */
+  setBadge(count: number | null): void;
+}
+
+/** A module's manifest, checked; for the module's own "<package>/manifest" entry. */
+export function defineManifest(manifest: ModuleManifest): ModuleManifest {
+  if (!/^[a-z0-9-]+$/.test(manifest.id)) {
+    throw new Error(`Module id "${manifest.id}" must use only a-z, 0-9 and "-"`);
+  }
+  return manifest;
+}
+
+/** Whether a module was made for this version of the contract. */
+export function isCompatible(module: ModuleManifest): boolean {
+  return Math.floor(module.contractVersion) === Math.floor(CONTRACT_VERSION);
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@reavir/module-contract",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "What the hub offers its modules, and what a module tells the hub about itself.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "peerDependencies": {
+    "react": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.8"
+  }
+}

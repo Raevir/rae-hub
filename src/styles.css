@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* Tailwind only makes styles for classes it finds. It scans the project folder already; this keeps
+   the modules (git submodules in modules/) included explicitly. */
+@source "../modules";
+
+/* Phones: the hub runs full screen from the Home Screen, under the status bar and above the home
+   indicator; these hold how much room those take (0 on desktop). */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: #020618;
+  color: #e5e7eb;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@media (width < 40rem) {
+  /* iOS zooms into fields with text under 16px. */
+  input, select, textarea { font-size: 16px !important; }
+  html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+}

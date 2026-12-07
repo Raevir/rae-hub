@@ -1,0 +1,14 @@
+// The hub's modules. Each is a package (see modules/ and README.md): its manifest is read right
+// away for the start screen and navigation; its screen is loaded only when it's opened.
+//
+// Adding a module: depend on its package (package.json), then add a line here.
+import type { HubModule } from "@reavir/module-contract";
+import { manifest as example } from "@reavir/example-module/manifest";
+
+export const modules: HubModule[] = [
+  { ...example, load: () => import("@reavir/example-module") },
+];
+
+export function findModule(id: string): HubModule | null {
+  return modules.find(module => module.id === id) ?? null;
+}

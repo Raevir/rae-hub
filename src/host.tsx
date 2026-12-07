@@ -1,8 +1,9 @@
 // The services the hub gives its modules (HostServices in @reavir/module-contract): toasts,
-// navigation and badges. Modules get them as their `host` prop.
+// notifications, navigation and badges. Modules get them as their `host` prop.
 import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import type { HostServices, ToastType } from "@reavir/module-contract";
 import { navigate } from "./router";
+import { desktopNotify, useAutostartShortcuts } from "./desktop";
 
 interface Toast {
   id: number;
@@ -35,8 +36,19 @@ export function HostProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts(current => current.filter(t => t.id !== id)), TOAST_MS);
   }, []);
 
+  // Native in the desktop app; a toast where that isn't possible.
+  const notify = useCallback((title: string, body?: string) => {
+    desktopNotify(title, body)
+      .then(shown => { if (!shown) toast(body ? `${title}: ${body}` : title); })
+      .catch(() => toast(body ? `${title}: ${body}` : title));
+  }, [toast]);
+
+  // Desktop app: Ctrl+1/2/3 turn autostart on / show it / turn it off, for the whole hub.
+  useAutostartShortcuts(toast);
+
   const servicesFor = useCallback((moduleId: string): HostServices => ({
     toast,
+    notify,
     navigate,
     setBadge: count => setBadges(current => {
       const next = { ...current };
@@ -44,7 +56,7 @@ export function HostProvider({ children }: { children: ReactNode }) {
       else next[moduleId] = count;
       return next;
     }),
-  }), [toast]);
+  }), [toast, notify]);
 
   const value = useMemo(() => ({ servicesFor, badges }), [servicesFor, badges]);
 

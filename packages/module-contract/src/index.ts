@@ -51,6 +51,11 @@ export type ToastType = "info" | "success" | "warning" | "error";
 export interface HostServices {
   /** A short message in the hub's toasts. */
   toast(message: string, type?: ToastType): void;
+  /**
+   * A notification outside the app's window: a native one in the desktop app (shown even when the
+   * hub is hidden in the tray); elsewhere, for now, a toast.
+   */
+  notify(title: string, body?: string): void;
   /** Goes to a path in the hub, e.g. "/" or "/m/calendar/task/42". */
   navigate(path: string): void;
   /** A number on the module's card and navigation entry (e.g. overdue tasks); null hides it. */

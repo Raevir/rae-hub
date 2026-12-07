@@ -11,7 +11,9 @@ No iframes, no separate sites.
 src/                       the hub (React, Vite, Tailwind): frame, start screen, routing, services
   modules.ts               the list of modules
   host.tsx                 what modules get from the hub: toasts, navigation, badges
+  desktop.ts               desktop-only: native notifications, autostart shortcuts
 index.html, vite.config.ts the hub's page and build
+src-tauri/                 the Windows desktop app (Tauri), a window around the hub
 package.json               the hub's dependencies and scripts, and the workspaces below
 packages/module-contract/  the agreement between hub and modules (types, manifest, version)
 modules/                   the modules' code: one folder per module (npm workspaces)
@@ -27,6 +29,29 @@ npm run dev                   # http://localhost:1430
 ```
 
 Other commands: `npm run build`, `npm run typecheck`, `npm test`.
+
+## Desktop app (Windows)
+
+The hub as a desktop app, with what the calendar's desktop app had, now for the whole hub and every
+module in it:
+
+- runs in the **tray**: closing the window hides it; the tray menu has *Open Rae Hub* and *Quit*;
+  a left click on the icon opens the window;
+- **starts with Windows** if turned on, hidden in the tray: **Ctrl+1** turns it on, **Ctrl+2**
+  shows whether it's on, **Ctrl+3** turns it off;
+- **native notifications**: modules call `host.notify(title, body)`; in a browser that's a toast;
+- **daily log files** in the app's log folder (`%LOCALAPPDATA%/local.rae.hub/logs`).
+
+Needs Rust (`rustup`, https://rustup.rs) and the Tauri prerequisites for Windows
+(https://v2.tauri.app/start/prerequisites/).
+
+```bash
+npm run tauri dev                  # the desktop app, with the dev server (live reload)
+npm run tauri build                # installers in src-tauri/target/release/bundle/
+```
+
+The JavaScript and Rust halves of each Tauri plugin must be on the same minor version
+(`package.json` and `src-tauri/Cargo.toml`); the Tauri CLI refuses to build otherwise.
 
 ## What a module is
 
@@ -76,11 +101,14 @@ so links and reloads inside a module work.
 
 ## Next steps
 
+Notes and the detailed plan for the calendar module are in [TODO.md](TODO.md).
+
 - [x] A GitLab repository (`gitlab.com/Reavir/rae-hub`).
+- [ ] Windows desktop app (Tauri), with the calendar's desktop features for the whole hub: code
+      done; the first build needs the C++ Build Tools installed.
 - [ ] The calendar as the first real module: a module entry in calendar-app, using the hub's
       services instead of its own frame, toasts and sign-in.
 - [ ] One sign-in in the hub, handed to modules.
 - [ ] Installable app: manifest, icons and service worker (push notifications for all modules).
-- [ ] Windows app with Tauri, like the calendar (`src-tauri/` at the root, wrapping the hub).
 - [ ] Hosting (e.g. Cloudflare, like the calendar).
 - [ ] A shared UI package (`packages/ui`) once two modules need the same components.

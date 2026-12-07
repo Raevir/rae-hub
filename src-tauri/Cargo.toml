@@ -1,0 +1,23 @@
+[package]
+name = "rae-hub"
+version = "0.1.0"
+description = "Rae Hub: my apps in one desktop window"
+authors = ["Reavir"]
+edition = "2021"
+
+[lib]
+# The `_lib` suffix keeps the library's name apart from the binary's; on Windows they would clash
+# otherwise (https://github.com/rust-lang/cargo/issues/8519).
+name = "rae_hub_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-notification = "2"
+tauri-plugin-autostart = "2.7"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tracing-appender = "0.2"

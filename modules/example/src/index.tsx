@@ -27,6 +27,12 @@ export default function ExampleModule({ host, path }: ModuleProps) {
         >
           Show a toast
         </button>
+        <button
+          onClick={() => host.notify("Example module", "A notification from a module")}
+          className="h-11 rounded-xl border border-white/15 px-4 text-white hover:bg-white/5"
+        >
+          Send a notification
+        </button>
         <button onClick={bump} className="h-11 rounded-xl border border-white/15 px-4 text-white hover:bg-white/5">
           Badge: {count}
         </button>

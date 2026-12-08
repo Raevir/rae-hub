@@ -64,21 +64,28 @@ then commit the updated submodule in the hub.
       scans the hub's `src/` and every module's `src/**/*.{ts,tsx}`.
 - [x] Checked: in the hub, the calendar loads its tasks with its styles and completes a task (Undo
       toast), on phone and desktop sizes; on its own it's unchanged (56 tests, build, screenshots).
-- Known until Phase 2: the calendar still draws its own frame inside the hub's (on desktop its
-  collapsed header covers part of the hub's bar; on phones it keeps its bottom bar).
 
-### Phase 2: the hub's frame instead of the calendar's
+### Phase 2: the hub's frame instead of the calendar's (done)
 
-- [ ] calendar-app: a "module mode" (set by the module entry, not guessed) in which it doesn't draw
-      its header, bottom bar, activity bar or status-bar strip, and doesn't register a service
-      worker; the standalone app keeps all of them.
-- [ ] calendar-app: the compact toolbar for module mode (decision 5), and the views as addresses:
-      it reads `path` and moves with `host.navigate`.
-- [ ] calendar-app: modals and sheets sized for the hub's frame (below the hub's bar, not the whole
-      screen's safe areas).
-- [ ] calendar-app: keyboard shortcuts only while the module is open; none that the hub owns
-      (Ctrl+1/2/3 autostart is the hub's now; F2 toggled the header, which module mode doesn't have).
-- [ ] Check on phone and desktop sizes: no double bars, nothing under the hub's bar, Back works.
+- [x] calendar-app: a "module mode", set by the module entry (`src/module/HubContext.tsx`,
+      `useHub()`), in which it doesn't draw its header, bottom bar or status-bar strip; it never
+      registered a service worker as a module (only `main.tsx` does). The standalone app keeps all of
+      them. The activity bar stays, below the hub's bar.
+- [x] calendar-app: the compact toolbar for module mode (`ModuleToolbar.tsx`: Tasks/Calendar,
+      Upcoming, Filters, More, Create; Filters and More are bottom sheets on phones, a panel and a
+      menu on desktop), and the views as addresses (`src/module/views.ts`): `/m/calendar`,
+      `/m/calendar/upcoming`, `/m/calendar/calendar`, `/m/calendar/calendar/upcoming`.
+- [x] calendar-app: modals, sheets, the activity bar and toasts start below the hub's bar: the hub
+      sets `--hub-top` (`src/styles.css`, documented in the contract), the calendar's
+      `--cal-frame-top` / `--cal-safe-top` (`module.css`) follow it while
+      `<html data-calendar-mode="module">` is set.
+- [x] calendar-app: keyboard shortcuts only while the module is open (listeners go with it); in the
+      hub, Ctrl+1/2/3 are the hub's only; F1 switches the view through the address; F2 belonged to
+      the header, which module mode doesn't draw.
+- [x] Checked in the hub at 1280x800 and 390x844 (Playwright): one bar, nothing under the hub's
+      bar (toolbar sticks below it while scrolling), Filters/More/Categories, Back through the
+      views, leaving the calendar removes the marker. Fixed on the way: on phones the task grid
+      was wider than the screen (a wrapping flex column grows to its widest card).
 
 ### Phase 3: the hub's services
 

@@ -9,14 +9,26 @@
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* The hub's bar (TopBar), and how far down the page it reaches: its height, the status bar above
+     it and its 1px border. Modules keep their fixed layers (overlays, sheets) below --hub-top. */
+  --hub-bar-h: 3.5rem;
+  --hub-top: calc(var(--safe-top) + var(--hub-bar-h) + 1px);
   color-scheme: dark;
 }
 
+/* Nothing may make the page wider than the screen: on phones that lets it pan sideways, which looks
+   like being zoomed in. `clip`, not `hidden`, so sticky bars keep working. */
+html, body { overflow-x: clip; }
+
 body {
   margin: 0;
+  /* No rubber-band reveal past the top bar on iOS; the page still scrolls normally. */
+  overscroll-behavior-y: none;
   background: #020618;
   color: #e5e7eb;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
 }
 
 @media (width < 40rem) {

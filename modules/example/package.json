@@ -5,7 +5,7 @@
   "type": "module",
   "description": "A minimal module showing the contract; the template for turning an app into a module.",
   "exports": {
-    "./manifest": "./src/manifest.ts",
+    "./manifest": "./src/manifest.tsx",
     ".": "./src/index.tsx"
   },
   "scripts": {

@@ -4,6 +4,7 @@ import { createContext, ReactNode, useCallback, useContext, useMemo, useState } 
 import type { HostServices, ToastType } from "@reavir/module-contract";
 import { navigate } from "./router";
 import { desktopNotify, useAutostartShortcuts } from "./desktop";
+import { ErrorIcon, InfoIcon, SuccessIcon, WarningIcon } from "./components/icons";
 
 interface Toast {
   id: number;
@@ -22,7 +23,12 @@ const HostContext = createContext<HostContextValue | null>(null);
 
 const TOAST_MS = 3500;
 const MAX_TOASTS = 3;
-const TOAST_ICON: Record<ToastType, string> = { info: "ℹ️", success: "✅", warning: "⚠️", error: "⛔" };
+const TOAST_ICON: Record<ToastType, { Icon: typeof InfoIcon; color: string }> = {
+  info: { Icon: InfoIcon, color: "text-sky-400" },
+  success: { Icon: SuccessIcon, color: "text-emerald-400" },
+  warning: { Icon: WarningIcon, color: "text-amber-400" },
+  error: { Icon: ErrorIcon, color: "text-rose-400" },
+};
 
 let nextToastId = 0;
 
@@ -65,16 +71,19 @@ export function HostProvider({ children }: { children: ReactNode }) {
       {children}
       {/* Toasts: bottom centre, above the home indicator on phones. */}
       <div className="fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 px-3 pb-[calc(var(--safe-bottom)+1rem)] pointer-events-none">
-        {toasts.map(t => (
-          <div
-            key={t.id}
-            role={t.type === "error" ? "alert" : "status"}
-            className="pointer-events-auto max-w-md rounded-xl border border-white/10 bg-gray-900/95 px-4 py-2.5 text-sm text-gray-100 shadow-lg backdrop-blur"
-          >
-            <span className="mr-2">{TOAST_ICON[t.type]}</span>
-            {t.message}
-          </div>
-        ))}
+        {toasts.map(t => {
+          const { Icon, color } = TOAST_ICON[t.type];
+          return (
+            <div
+              key={t.id}
+              role={t.type === "error" ? "alert" : "status"}
+              className="pointer-events-auto flex max-w-md items-start gap-2.5 rounded-2xl border border-white/[0.08] bg-gray-900/90 px-3.5 py-2.5 text-sm text-gray-100 shadow-xl shadow-black/40 backdrop-blur-xl"
+            >
+              <Icon className={`mt-px h-[18px] w-[18px] shrink-0 ${color}`} />
+              <span className="min-w-0 break-words">{t.message}</span>
+            </div>
+          );
+        })}
       </div>
     </HostContext.Provider>
   );

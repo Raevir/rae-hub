@@ -2,6 +2,7 @@
 import { ComponentType, lazy, ReactNode, Suspense, useMemo } from "react";
 import { CONTRACT_VERSION, HubModule, isCompatible, ModuleProps } from "@reavir/module-contract";
 import { useHost } from "../host";
+import { navigate } from "../router";
 import { ModuleErrorBoundary } from "./ModuleErrorBoundary";
 
 /** Modules' screens, made once each, so React keeps them between visits. */
@@ -11,11 +12,19 @@ function screenOf(module: HubModule) {
   return screens.get(module.id)!;
 }
 
-function Notice({ title, children }: { title: string; children?: ReactNode }) {
+function Notice({ title, children, back = false }: { title: string; children?: ReactNode; back?: boolean }) {
   return (
     <main className="mx-auto max-w-xl px-4 py-16 text-center">
       <h1 className="text-xl font-semibold text-white">{title}</h1>
       {children && <div className="mt-2 text-sm text-gray-400">{children}</div>}
+      {back && (
+        <button
+          onClick={() => navigate("/")}
+          className="mt-6 h-11 rounded-full border border-white/[0.12] px-5 text-sm font-medium text-white transition-colors hover:bg-white/[0.06]"
+        >
+          Back to the hub
+        </button>
+      )}
     </main>
   );
 }
@@ -25,12 +34,12 @@ export function ModuleView({ module, rest }: { module: HubModule | null; rest: s
   const host = useMemo(() => (module ? servicesFor(module.id) : null), [servicesFor, module]);
 
   if (!module || !host) {
-    return <Notice title="No such module">Check the address, or go back to the hub.</Notice>;
+    return <Notice title="No such module" back>Check the address, or go back to the hub.</Notice>;
   }
 
   if (!isCompatible(module)) {
     return (
-      <Notice title={`${module.name} needs an update`}>
+      <Notice title={`${module.name} needs an update`} back>
         It was made for version {module.contractVersion} of the module contract; the hub uses version {CONTRACT_VERSION}.
       </Notice>
     );

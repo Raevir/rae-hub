@@ -8,6 +8,11 @@
 //   "<package>"           default export: the module's screen, a component taking ModuleProps;
 //                         loaded only when the module is opened.
 //
+// Layout: the hub draws its bar at the top of the page and the module's screen below it, in the
+// page's flow. A module's fixed layers (overlays, sheets, progress bars) start at the CSS variable
+// --hub-top (the bar's bottom edge, status bar included) so they don't cover the hub's bar;
+// --safe-top and --safe-bottom hold the phone's status bar and home indicator.
+//
 // Shipped as TypeScript source: the hub's bundler compiles it. Only types and small functions, so a
 // module's repository can depend on it without pulling in the hub.
 import type { ComponentType } from "react";
@@ -18,6 +23,9 @@ import type { ComponentType } from "react";
  */
 export const CONTRACT_VERSION = 1;
 
+/** A module's icon: an outline SVG component, sized and coloured by the hub through className. */
+export type ModuleIcon = ComponentType<{ className?: string }> | string;
+
 /** What the hub knows about a module before opening it. */
 export interface ModuleManifest {
   /** Short, stable, URL-safe: the module's address in the hub is /m/<id>. */
@@ -25,8 +33,12 @@ export interface ModuleManifest {
   name: string;
   /** One line for the start screen. */
   description?: string;
-  /** An emoji or a short text shown on the module's card. */
-  icon?: string;
+  /**
+   * The module's icon on its card, tab and in the hub's bar: a component drawing an outline SVG in
+   * `currentColor` on a 24 x 24 grid (the hub sets its size and colour through `className`).
+   * A short text (one or two letters) also works; without either, the hub shows the name's first letter.
+   */
+  icon?: ModuleIcon;
   /** The card's colour, as a CSS colour. */
   accent?: string;
   /** CONTRACT_VERSION the module was built against. */

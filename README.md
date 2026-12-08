@@ -169,7 +169,7 @@ Notes and the detailed plan for the calendar module are in [TODO.md](TODO.md).
       services instead of its own frame, toasts and sign-in.
 - [ ] One sign-in in the hub, handed to modules.
 - [x] Installable app: manifest, icons and service worker (push notifications for all modules);
-      to check on the iPhone once the hub is deployed ("Home Screen app" above).
-- [ ] Hosting on Cloudflare: set up in the repository (`wrangler.jsonc`, `public/_headers`,
+      in use on the iPhone, replacing the calendar's own Home Screen app.
+- [x] Hosting on Cloudflare: set up in the repository (`wrangler.jsonc`, `public/_headers`,
       `npm run deploy`); connect it in the Cloudflare dashboard ("Hosting (Cloudflare)" above).
 - [ ] A shared UI package (`packages/ui`) once two modules need the same components.

@@ -95,7 +95,7 @@ then commit the updated submodule in the hub.
 
 - [ ] Both READMEs: how the calendar runs alone (local testing) and inside the hub; updating the
       submodule; that calendar-app is no longer deployed on its own.
-- [ ] Note for later: the calendar's service worker and push reminders belong to the hub once it is
+- [x] Note for later: the calendar's service worker and push reminders belong to the hub once it is
       an installable app ("Installable app" in README.md).
 - [ ] Note for later: names that could clash with future modules: `localStorage` keys, the image
       cache (`images-v1`), the Supabase session key.
@@ -115,19 +115,25 @@ then commit the updated submodule in the hub.
       the calendar with a check that the copies match.
 - [x] Hosting in the repository: `wrangler.jsonc` (Worker `rae-hub`, SPA fallback for `/m/...`),
       `public/_headers`, `npm run deploy`; checked with `wrangler deploy --dry-run`.
-- [ ] Hosting in the Cloudflare dashboard: connect `Reavir/rae-hub`, the three `VITE_` build
+- [x] Hosting in the Cloudflare dashboard: connect `Reavir/rae-hub`, the three `VITE_` build
       variables, the hub's address in Supabase's Redirect URLs (README.md, "Hosting (Cloudflare)").
       Check in the first build's log that the calendar submodule was fetched (fallback in README).
 - [x] The hub as the Home Screen app: manifest, icons and the service worker (offline, images, push)
       moved from the calendar to the hub; the calendar's Reminders switch subscribes the hub's
       service worker. Checked on the production build: service worker in control, manifest,
       Reminders found it, a pushed reminder shown, opens offline.
-- [ ] On the iPhone, once the hub is deployed: install it, turn reminders on, check one arrives,
+- [x] On the iPhone, once the hub is deployed: install it, turn reminders on, check one arrives,
       then turn reminders off in the old Calendar app and delete it (README.md, "Home Screen app").
 - [ ] Notification taps open the hub's start screen: the server sends `url: "/"`. When the server
       function moves here, send `/m/calendar` instead.
-- [ ] Retire the calendar's own Cloudflare app **after the iPhone has switched** (step above): until
-      then its home-screen app and reminders still come from the calendar's address. Then: switch Supabase's Site URL to the hub, remove the calendar's Worker and
+- [x] calendar-app's repository no longer deploys itself: `wrangler.jsonc`, `public/_headers`, the
+      `deploy` script, `wrangler` (and its 114 locked packages) and the Cloudflare badges removed;
+      its README points at Rae Hub for hosting and reminders.
+- [x] Retire the calendar's Cloudflare app in the dashboard **after the iPhone has switched** (step
+      above): in the old Calendar app turn Reminders off and delete it; Cloudflare → `calendar-app`
+      → Settings → Build → disconnect, then delete the Worker; Supabase → Authentication → URL
+      Configuration: Site URL to the hub, the calendar's address out of the Redirect URLs; GitLab
+      calendar-app → Settings → Webhooks / Integrations: remove anything Cloudflare left. Then: switch Supabase's Site URL to the hub, remove the calendar's Worker and
       disconnect its build, and remove `wrangler.jsonc`, `public/_headers`, the `deploy` script,
       `wrangler` and the Cloudflare badges from calendar-app.
 - [ ] Rule from then on: database changes stay compatible with the calendar code the hub is built

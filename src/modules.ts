@@ -3,9 +3,11 @@
 //
 // Adding a module: depend on its package (package.json), then add a line here.
 import type { HubModule } from "@reavir/module-contract";
+import { manifest as calendar } from "@reavir/calendar/manifest";
 import { manifest as example } from "@reavir/example-module/manifest";
 
 export const modules: HubModule[] = [
+  { ...calendar, load: () => import("@reavir/calendar") },
   { ...example, load: () => import("@reavir/example-module") },
 ];
 

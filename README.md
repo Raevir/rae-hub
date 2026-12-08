@@ -12,8 +12,10 @@ src/                       the hub (React, Vite, Tailwind): frame, start screen,
   modules.ts               the list of modules
   host.tsx                 what modules get from the hub: toasts, navigation, badges
   desktop.ts               desktop-only: native notifications, autostart shortcuts
+  sw.ts                    the service worker: offline, images, push notifications
 index.html, vite.config.ts the hub's page and build
 src-tauri/                 the Windows desktop app (Tauri), a window around the hub
+wrangler.jsonc, public/_headers   hosting on Cloudflare
 package.json               the hub's dependencies and scripts, and the workspaces below
 packages/module-contract/  the agreement between hub and modules (types, manifest, version)
 modules/                   the modules' code: one folder per module (npm workspaces)
@@ -28,7 +30,8 @@ npm install
 npm run dev                   # http://localhost:1430
 ```
 
-Other commands: `npm run build`, `npm run typecheck`, `npm test`.
+Other commands: `npm run build`, `npm run typecheck`, `npm test`, `npm run deploy` (build and
+upload to Cloudflare from this PC).
 
 ## Desktop app (Windows)
 
@@ -94,10 +97,66 @@ The module's repository needs a package entry for the hub (its `package.json` wi
 `exports` for `./manifest` and `.`, and the peer dependencies), next to its own app. An app can be
 both: a standalone app, and a module whose screen the hub imports.
 
-## Hosting
+## Hosting (Cloudflare)
 
-The hub is a single-page app: the host must serve `index.html` for every path (e.g. `/m/calendar`),
-so links and reloads inside a module work.
+The hub is hosted like the calendar was: a static Cloudflare Worker (`wrangler.jsonc`), built by
+Cloudflare on every push to `main`. Any path that isn't a file gets `index.html`, so module
+addresses (`/m/calendar/...`) and reloads work. `public/_headers` sets the cache rules.
+
+Set-up (once), in the Cloudflare dashboard:
+
+1. **Workers & Pages → Create → Import a repository**: connect GitLab and pick `Reavir/rae-hub`.
+   Keep the name `rae-hub` (it must match `name` in `wrangler.jsonc`).
+2. Build settings: build command `npm run build`, deploy command `npx wrangler deploy`.
+3. **Settings → Build → Variables and secrets**: add the three `VITE_` variables from `.env`
+   (`.env.example` lists them). They must be *build* variables: the hub is static, there are no
+   runtime variables. After changing them, start a new build.
+4. The hub is at `https://rae-hub.<your subdomain>.workers.dev`.
+5. In Supabase, **Authentication → URL Configuration**: add that address to the **Redirect URLs**.
+   Keep the calendar's address as the **Site URL** until the calendar's own app is retired (see
+   TODO.md, Phase 5), then switch the Site URL to the hub.
+
+**The calendar submodule in Cloudflare's build.** The build needs `modules/calendar`, which comes
+from the calendar-app repository. In the first build's log, check that it cloned the submodule: if
+the build fails with `Cannot find module '@reavir/calendar'` (or an empty `modules/calendar`),
+Cloudflare didn't fetch it. Then:
+
+1. In GitLab, **calendar-app → Settings → Repository → Deploy tokens**: create one with
+   `read_repository` only.
+2. In Cloudflare, add build variables `CALENDAR_DEPLOY_USER` and `CALENDAR_DEPLOY_TOKEN` (as a
+   secret) with its username and token.
+3. Change the build command to
+   `git config --global url."https://${CALENDAR_DEPLOY_USER}:${CALENDAR_DEPLOY_TOKEN}@gitlab.com/".insteadOf "https://gitlab.com/" && git submodule update --init --recursive && npm ci && npm run build`.
+
+Without Git: `npx wrangler login` once, then `npm run deploy` (builds with your `.env`).
+
+## Home Screen app (phones)
+
+The hub is an installable web app: `vite-plugin-pwa` builds its manifest ("Rae Hub") and its
+service worker (`src/sw.ts`) for the hub and every module. The service worker:
+
+- keeps the hub's files, modules included, on the device, so it opens without a connection;
+- keeps downloaded images from Supabase Storage on the device;
+- shows **push notifications** (the calendar's reminders), also while the app is closed or the
+  phone is locked. Modules never register a service worker of their own: they subscribe through
+  `navigator.serviceWorker.ready`, which is the hub's. The calendar's **More → Reminders** switch
+  does exactly that inside the hub.
+
+The desktop app doesn't register it (it has native notifications).
+
+**Installing on an iPhone** (iOS 16.4+): open the hub's address in Safari → **Share → Add to
+Home Screen** → open it from the Home Screen → sign in → **Calendar → More → Reminders → Allow**.
+Notifications only work in the app opened from the Home Screen, not in a Safari tab.
+
+**Switching from the calendar's own Home Screen app:** the two are different addresses, so they
+have separate sign-ins and separate notification subscriptions; while both are on, each reminder
+arrives twice.
+
+1. Install the hub as above and turn its reminders on.
+2. Wait for a reminder to arrive in the hub's app.
+3. Open the old Calendar app → **More → Reminders** → turn it **off** (this removes its
+   subscription), then delete it from the Home Screen.
+4. Retire the calendar's own Cloudflare app (TODO.md, Phase 5).
 
 ## Next steps
 
@@ -109,6 +168,8 @@ Notes and the detailed plan for the calendar module are in [TODO.md](TODO.md).
 - [ ] The calendar as the first real module: a module entry in calendar-app, using the hub's
       services instead of its own frame, toasts and sign-in.
 - [ ] One sign-in in the hub, handed to modules.
-- [ ] Installable app: manifest, icons and service worker (push notifications for all modules).
-- [ ] Hosting (e.g. Cloudflare, like the calendar).
+- [x] Installable app: manifest, icons and service worker (push notifications for all modules);
+      to check on the iPhone once the hub is deployed ("Home Screen app" above).
+- [ ] Hosting on Cloudflare: set up in the repository (`wrangler.jsonc`, `public/_headers`,
+      `npm run deploy`); connect it in the Cloudflare dashboard ("Hosting (Cloudflare)" above).
 - [ ] A shared UI package (`packages/ui`) once two modules need the same components.

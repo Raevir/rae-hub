@@ -1,13 +1,57 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 // Set by the Tauri CLI when the desktop app runs on another device (e.g. a phone) in development.
-// @ts-expect-error process is a Node.js global; the web app's types don't include Node's.
+// (`process` is typed through vitest/config above, which brings Node's types.)
 const tauriDevHost = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // Installable web app (the Home Screen app on phones): manifest, plus the service worker in
+    // src/sw.ts (offline app shell, images, push notifications) for the hub and every module. The
+    // hub registers it itself (src/main.tsx), outside the Tauri desktop app.
+    VitePWA({
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
+      registerType: "autoUpdate",
+      injectRegister: false,
+      manifest: {
+        id: "/",
+        name: "Rae Hub",
+        short_name: "Rae Hub",
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        theme_color: "#020618",
+        background_color: "#020618",
+        icons: [
+          { src: "pwa-192.png", sizes: "192x192", type: "image/png" },
+          { src: "pwa-512.png", sizes: "512x512", type: "image/png" },
+          { src: "pwa-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+      },
+      injectManifest: {
+        // The hub's files and every module's, so the whole app opens offline.
+        globPatterns: ["**/*.{js,css,html,svg,png,webp,ico}"],
+      },
+      // Service worker in `npm run dev` too, so notifications can be tried locally.
+      devOptions: { enabled: true, type: "module" },
+    }),
+  ],
+  resolve: {
+    // One React for the hub and every module (each module also lists it, for running on its own).
+    dedupe: ["react", "react-dom"],
+  },
+  test: {
+    // The hub's own tests; each module runs its tests in its own repository.
+    include: ["src/**/*.test.{ts,tsx}", "packages/**/*.test.{ts,tsx}"],
+  },
   // Keep Rust's errors visible in the terminal during `npm run tauri dev`.
   clearScreen: false,
   server: {

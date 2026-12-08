@@ -1,0 +1,14 @@
+// Hosting of the hub on Cloudflare Workers (static assets only, no server code), the same way the
+// calendar was hosted. Cloudflare builds it on every push (`npm run build`) and publishes `dist/`
+// with `npx wrangler deploy`. See README.md, "Hosting (Cloudflare)".
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rae-hub",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Any path that isn't a file gets index.html, so module addresses (/m/calendar/...) and
+    // reloading always work.
+    "not_found_handling": "single-page-application"
+  }
+}

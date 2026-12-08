@@ -16,58 +16,56 @@
 
 ## Plan: the calendar as the first module
 
-**Goal:** calendar-app becomes a module of the hub *and* stays a standalone app. Its repository is
-placed in `modules/calendar` as a git submodule; the hub imports its module entry; on its own it
-still runs, deploys and installs as today. Its database migrations and server functions stay in
-calendar-app and are deployed from there.
+**Goal:** calendar-app becomes a module of the hub. Its repository is placed in `modules/calendar`
+as a git submodule; the hub imports its module entry. The **hub is the deployed product**: its
+Cloudflare hosting and its Supabase project (the calendar's existing project, reused, so all data
+stays where it is). calendar-app is no longer deployed on its own; it still runs on its own
+locally (`npm run dev` in `modules/calendar`), for testing it in isolation.
 
 **Approach:** first make it appear in the hub as it is (a "walking skeleton"), then move the parts
-the hub now owns (frame, navigation, toasts, notifications) from the calendar to the hub, one at a
-time, checking the standalone app after each step.
+the hub now owns (frame, navigation, toasts, notifications, backend, hosting) from the calendar to
+the hub, one at a time, checking the calendar on its own after each step.
 
-### Decisions to make first
+**Workflow:** work on the calendar in `modules/calendar` (`git switch main` there first: git
+checks submodules out without a branch). Commit and push it there, to calendar-app's repository,
+then commit the updated submodule in the hub.
 
-1. **The module contract in calendar-app.** The contract lives in this repository, so calendar-app
-   can't install it on its own. Options:
-   - **a. A local copy of the contract's types in calendar-app** (`src/module/hub.ts`). TypeScript
-     compares shapes, not names, and the hub type-checks the calendar's manifest and screen against
-     the real contract, so a mismatch fails the hub's build. No infrastructure. *Recommended to
-     start.*
-   - b. Publish `@reavir/module-contract` to the GitLab package registry and install it in both.
-     Cleaner with several modules; needs a token for installs.
-2. **Supabase settings when inside the hub.** The hub's build reads the hub's `.env`, not the
-   calendar's. Options:
-   - **a. The hub's `.env` holds them under calendar-specific names** (`VITE_CALENDAR_SUPABASE_URL`,
-     `VITE_CALENDAR_SUPABASE_ANON_KEY`, `VITE_CALENDAR_VAPID_PUBLIC_KEY`), which the calendar reads
-     in module mode, so other modules' settings can't collide. *Recommended.*
-   - b. The hub passes settings to the module (a `config` in its props): more contract to design.
-3. **Sign-in, until the hub has its own.** *Recommended:* the module keeps its sign-in screen,
-   drawn inside the hub's frame. Moving it to the hub is a later, separate step ("One sign-in" in
-   README.md).
-4. **Toasts.** The calendar's toasts can do more than the hub's (an Undo button, merging repeats,
-   longer for errors). *Recommended:* move those features into the hub's toasts (`toast` gains an
-   optional action) and have the calendar use `host.toast`, so there's one toast area.
-5. **The calendar's navigation inside the hub.** Its bottom bar (Calendar/Tasks, Upcoming, +,
-   Filters, More) and desktop header are its own frame. *Recommended:* in module mode a compact
-   toolbar at the top of its content (view switch, Upcoming, +, Filters, More); the views become
+### Decisions
+
+1. **The module contract in calendar-app:** a local copy of the contract's types
+   (`src/module/hub.ts`). TypeScript compares shapes, not names, and the hub type-checks the
+   calendar's manifest and screen against the real contract, so a mismatch fails the hub's build.
+   (Later, with several modules: publish `@reavir/module-contract` to the GitLab package registry.)
+2. **Supabase settings:** one project for the hub and its modules (the calendar's existing one), so
+   the normal names (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY`) in the
+   hub's `.env`; `modules/calendar/.env` has the same, for running the calendar on its own.
+3. **Sign-in, until the hub has its own:** the module keeps its sign-in screen, drawn inside the
+   hub's frame. Moving it to the hub is a later step ("One sign-in" in README.md); with one
+   project, the session carries over.
+4. **Toasts:** move the calendar's toast features into the hub's toasts (`toast` gains an optional
+   action) and have the calendar use `host.toast`, so there's one toast area.
+5. **Navigation inside the hub:** a compact toolbar at the top of the calendar's content (view
+   switch, Upcoming, +, Filters, More) instead of its header and bottom bar; the views become
    addresses: `/m/calendar` (tasks), `/m/calendar/calendar`, `/m/calendar/upcoming`.
+6. **Backend and hosting move to the hub:** the `supabase/` folder (migrations, server functions)
+   moves from calendar-app to this repository with its migration history unchanged, so
+   `supabase db push` keeps working; Cloudflare hosting is the hub's (see Phase 5).
 
-### Phase 1: in the hub as it is
+### Phase 1: in the hub as it is (done)
 
-- [ ] calendar-app: name the package `@reavir/calendar`; add `exports` for `./manifest` and `.`.
-- [ ] calendar-app: `src/module/manifest.ts` (id `calendar`, name, icon, colour, contract version)
-      and `src/module/index.tsx`: the screen, wrapping the calendar's current content (`App` with
-      its providers: toasts, sign-in, data) and reading the module-mode settings (decision 2).
-- [ ] calendar-app: split its global CSS: what the module needs (animations, card styles, the
-      `--bottom-nav-h` and safe-area variables' defaults) into a module stylesheet without
-      `@import "tailwindcss"` or rules on `html`/`body`; the standalone app keeps importing both.
-- [ ] rae-hub: `git submodule add https://gitlab.com/Reavir/calendar-app.git modules/calendar`,
-      depend on `@reavir/calendar`, add it to `src/modules.ts`, calendar settings in `.env`.
-- [ ] rae-hub: make sure there's one React (`resolve.dedupe` in `vite.config.ts`) and that the
-      hub's tests don't pick up the calendar's (scope `vitest` to the hub's own folders, or include
-      the calendar's on purpose).
-- [ ] Check: the calendar opens in the hub (sign in, tasks load, edit, complete); the standalone
-      calendar is unchanged (its tests and screenshots).
+- [x] calendar-app: the package is `@reavir/calendar`, with `exports` for `./manifest` and `.`.
+- [x] calendar-app: `src/module/manifest.ts`, `src/module/hub.ts` (contract types) and
+      `src/module/index.tsx`: the screen, wrapping the calendar as it is (toasts, sign-in, data).
+- [x] calendar-app: global CSS split: `src/module.css` (the calendar's own styles, used by both)
+      and `src/App.css` (Tailwind and page-wide rules, standalone only, imported by `main.tsx`).
+- [x] rae-hub: `modules/calendar` submodule, `@reavir/calendar` dependency, entry in
+      `src/modules.ts`, Supabase settings in `.env` (`.env.example` documents them).
+- [x] rae-hub: one React (`resolve.dedupe`); the hub's tests scoped to its own folders; Tailwind
+      scans the hub's `src/` and every module's `src/**/*.{ts,tsx}`.
+- [x] Checked: in the hub, the calendar loads its tasks with its styles and completes a task (Undo
+      toast), on phone and desktop sizes; on its own it's unchanged (56 tests, build, screenshots).
+- Known until Phase 2: the calendar still draws its own frame inside the hub's (on desktop its
+  collapsed header covers part of the hub's bar; on phones it keeps its bottom bar).
 
 ### Phase 2: the hub's frame instead of the calendar's
 
@@ -95,9 +93,42 @@ time, checking the standalone app after each step.
 
 ### Phase 4: tidying up
 
-- [ ] Both READMEs: how the calendar runs alone and inside the hub; updating the submodule.
+- [ ] Both READMEs: how the calendar runs alone (local testing) and inside the hub; updating the
+      submodule; that calendar-app is no longer deployed on its own.
 - [ ] Note for later: the calendar's service worker and push reminders belong to the hub once it is
-      an installable app ("Installable app" in README.md); until then, push stays with the
-      standalone calendar.
+      an installable app ("Installable app" in README.md).
 - [ ] Note for later: names that could clash with future modules: `localStorage` keys, the image
       cache (`images-v1`), the Supabase session key.
+
+### Phase 5: backend and hosting in the hub
+
+- [ ] Move `supabase/` (config, migrations with their names unchanged, functions, seed) and the
+      backend scripts (`scripts/create-tick-secrets.mjs`) from calendar-app to this repository;
+      `npx supabase link` here. Nothing changes on Supabase itself: same project, same functions,
+      same cron job.
+- [ ] Decide where the code shared by the calendar's screens and its server function lives:
+      `src/lib/recurrence.ts` and `src/lib/dueSummary.ts` import
+      `supabase/functions/_shared/recurrenceRules.ts` and `notificationText.ts`, which would move
+      away from the calendar. Options: keep them in calendar-app (e.g. `src/shared/`) and have the
+      hub's server function use them from `modules/calendar` (check that `supabase functions
+      deploy` bundles files from outside `supabase/`), or keep them in the hub and copy them into
+      the calendar with a check that the copies match.
+- [x] Hosting in the repository: `wrangler.jsonc` (Worker `rae-hub`, SPA fallback for `/m/...`),
+      `public/_headers`, `npm run deploy`; checked with `wrangler deploy --dry-run`.
+- [ ] Hosting in the Cloudflare dashboard: connect `Reavir/rae-hub`, the three `VITE_` build
+      variables, the hub's address in Supabase's Redirect URLs (README.md, "Hosting (Cloudflare)").
+      Check in the first build's log that the calendar submodule was fetched (fallback in README).
+- [x] The hub as the Home Screen app: manifest, icons and the service worker (offline, images, push)
+      moved from the calendar to the hub; the calendar's Reminders switch subscribes the hub's
+      service worker. Checked on the production build: service worker in control, manifest,
+      Reminders found it, a pushed reminder shown, opens offline.
+- [ ] On the iPhone, once the hub is deployed: install it, turn reminders on, check one arrives,
+      then turn reminders off in the old Calendar app and delete it (README.md, "Home Screen app").
+- [ ] Notification taps open the hub's start screen: the server sends `url: "/"`. When the server
+      function moves here, send `/m/calendar` instead.
+- [ ] Retire the calendar's own Cloudflare app **after the iPhone has switched** (step above): until
+      then its home-screen app and reminders still come from the calendar's address. Then: switch Supabase's Site URL to the hub, remove the calendar's Worker and
+      disconnect its build, and remove `wrangler.jsonc`, `public/_headers`, the `deploy` script,
+      `wrangler` and the Cloudflare badges from calendar-app.
+- [ ] Rule from then on: database changes stay compatible with the calendar code the hub is built
+      with (add first, remove later).

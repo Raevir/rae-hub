@@ -14,9 +14,11 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p . && npm run typecheck --workspaces --if-present",
     "test": "vitest run",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
+    "@reavir/calendar": "*",
     "@reavir/example-module": "*",
     "@reavir/module-contract": "*",
     "@tauri-apps/api": "^2",
@@ -34,6 +36,11 @@
     "tailwindcss": "^4.1.18",
     "typescript": "~5.8.3",
     "vite": "^7.0.4",
-    "vitest": "^5.1.2"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "wrangler": "^4.171.0"
   }
 }

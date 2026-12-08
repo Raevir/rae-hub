@@ -5,6 +5,9 @@ dist/
 .env.*
 !.env.example
 
+# Local Cloudflare (wrangler) state
+.wrangler
+
 # Editor and OS files
 .vscode/*
 !.vscode/extensions.json

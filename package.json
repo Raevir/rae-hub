@@ -22,6 +22,7 @@
   "dependencies": {
     "@reavir/calendar": "*",
     "@reavir/example-module": "*",
+    "@reavir/fgo": "*",
     "@reavir/module-contract": "*",
     "@supabase/supabase-js": "^2.120.0",
     "@tauri-apps/api": "^2",

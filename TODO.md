@@ -207,11 +207,21 @@ Supabase project instead of SQLite and Express, and a layout that works on phone
 
 ### Phase 1: foundation
 
-- [ ] fgo-analytics, branch `module`: the package `@reavir/fgo` (manifest, screen, `module.css`,
-      tsconfig) in place of the old app; `modules/fgo` submodule and entry in `src/modules.ts`.
-- [ ] Migration: catalog and progress tables, row-level security, the `fgo-art` bucket.
-- [ ] Sync script: servants, skills, Noble Phantasms, traits, images; checked on a few servants,
-      then the full import.
+- [x] fgo-analytics, branch `module`: the package `@reavir/fgo` (manifest, screen, tsconfig) in
+      place of the old app (the furigana dictionary kept: `src/data/furigana.json`);
+      `modules/fgo` submodule (`branch = module` in `.gitmodules`) and entry in `src/modules.ts`,
+      **only in development** (`import.meta.env.DEV`) until Phase 3: the deployed hub doesn't list it.
+- [x] Migration `20261209090000_fgo.sql`: catalog and progress tables, row-level security, the
+      `fgo-art` bucket. Checked on PGlite: users read the catalog but can't write it, see only their
+      own progress; the sync state is service-role only.
+- [x] Sync script (`modules/fgo/scripts/sync-atlas.mjs`): servants, skills, Noble Phantasms,
+      traits, images; the mapping tested on two saved servants (one NA, one JP-only); dry run against
+      Atlas for three servants.
+- [x] The hub's service worker keeps the `fgo-art` images (cache `fgo-art-v1`, not emptied on
+      signing out: game art, the same for everyone).
+- [ ] Apply it: `npx supabase db push --remote` (hub), `.env` in `modules/fgo`, then
+      `npm run sync -- --only=1,2,487` and check the screen in `npm run dev`; then `npm run sync`
+      for the rest (bulk export files, ~10 min of images).
 
 ### Phase 2: servants
 
@@ -226,7 +236,8 @@ Supabase project instead of SQLite and Express, and a layout that works on phone
 
 - [ ] Traits page (the trait matrix of today's app), with Atlas traits.
 - [ ] The 20% bond CE check.
-- [ ] Check on phone and desktop sizes; then merge `module` into main in fgo-analytics.
+- [ ] Check on phone and desktop sizes; then merge `module` into main in fgo-analytics, set
+      `.gitmodules` back to main, and list FGO in production (`src/modules.ts`).
 
 ## Later (TBD): FGO translations
 

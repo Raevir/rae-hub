@@ -5,9 +5,13 @@
 import type { HubModule } from "@reavir/module-contract";
 import { manifest as calendar } from "@reavir/calendar/manifest";
 import { manifest as example } from "@reavir/example-module/manifest";
+import { manifest as fgo } from "@reavir/fgo/manifest";
 
 export const modules: HubModule[] = [
   { ...calendar, load: () => import("@reavir/calendar") },
+  // Being rebuilt (TODO.md, "Plan: FGO as a module"): only in development until it's ready, so the
+  // deployed hub doesn't show it half done.
+  ...(import.meta.env.DEV ? [{ ...fgo, load: () => import("@reavir/fgo") }] : []),
   { ...example, load: () => import("@reavir/example-module") },
 ];
 

@@ -21,6 +21,8 @@ scripts/                   deploy and set-up scripts
 package.json               the hub's dependencies and scripts, and the workspaces below
 packages/module-contract/  the agreement between hub and modules (types, manifest, version)
 modules/                   the modules' code: one folder per module (npm workspaces)
+  calendar/                the calendar (submodule: calendar-app)
+  fgo/                     FGO servants and progress (submodule: fgo-analytics, branch module)
   example/                 a minimal module: the template for the others
 ```
 
@@ -132,7 +134,8 @@ Set-up (once), in the Cloudflare dashboard:
 **The calendar submodule in Cloudflare's build.** The build needs `modules/calendar`, which comes
 from the calendar-app repository. In the first build's log, check that it cloned the submodule: if
 the build fails with `Cannot find module '@reavir/calendar'` (or an empty `modules/calendar`),
-Cloudflare didn't fetch it. Then:
+Cloudflare didn't fetch it. (The same goes for `modules/fgo`; both repositories are public, so
+this shouldn't happen. Push a module's commit before the hub commit that points to it.) Then:
 
 1. In GitLab, **calendar-app → Settings → Repository → Deploy tokens**: create one with
    `read_repository` only.
@@ -167,6 +170,7 @@ where it is). Everything for it is in `supabase/`:
 | Database and files | `supabase/migrations/` | Postgres tables, Row Level Security (each user sees only their own data), Storage buckets for images and icons. |
 | Server job | `supabase/functions/tick/` | Runs every minute (`pg_cron`): creates recurring tasks, sends reminders as Web Push and to the desktop app. |
 | Update notification | `supabase/functions/announce-update/` | After each deploy: "Rae Hub has been updated" (see "Update notifications" above). |
+| FGO game data | `supabase/migrations/*_fgo.sql`, filled by `modules/fgo` | The game's data from Atlas Academy (read-only for users), each user's FGO progress, the `fgo-art` bucket. |
 | Shared rules | `supabase/functions/_shared/` | Recurrence rules, notification wording, timezones; used by the server job, and copied into the calendar (below). |
 
 Commands are run in the hub's folder. Nothing on Supabase changed when this moved here from
@@ -220,6 +224,8 @@ calendar-app: same project, same functions, same schedule, same migration histor
 | Server job (`supabase/functions/tick/`) | `npx supabase functions deploy tick --use-api --no-verify-jwt` |
 | Update notification (`supabase/functions/announce-update/`) | `npx supabase functions deploy announce-update --use-api --no-verify-jwt` |
 | Shared rules (`supabase/functions/_shared/`) | Deploy `tick`, and copy the changed file to `modules/calendar/src/shared/` (commit it there too). `npm test` fails while a copy differs. |
+
+| FGO game data (a new servant in the game) | `npm run sync` in `modules/fgo` (its README) |
 
 The server functions' tests run with the hub's (`npm test`).
 

@@ -29,24 +29,34 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html")));
 // Stored files never change, as every upload gets a new name, so a kept copy is never out of date.
 // Signed URLs get a new token now and then; the copy is found by the file's path, whatever the token.
 
-/** The calendar empties it on signing out (modules/calendar/src/contexts/AuthContext.tsx). */
-const IMAGE_CACHE = "images-v1";
-/** Oldest copies go beyond this many. */
-const MAX_IMAGES = 150;
+// FGO's game art (the `fgo-art` bucket) is kept the same way, in a cache of its own: hundreds of
+// small faces and icons, the same for every account, so it isn't emptied on signing out. Its files
+// keep their names when replaced (the sync's --refresh-images): rename the cache to drop old copies.
 
-const IMAGE_PATH = /^\/storage\/v1\/object\/(sign\/backgrounds|public\/genre-icons)\//;
+interface ImageStore {
+  path: RegExp;
+  cache: string;
+  /** Oldest copies go beyond this many. */
+  max: number;
+}
+
+const IMAGE_STORES: ImageStore[] = [
+  // One account's images: emptied on signing out (src/account.tsx).
+  { path: /^\/storage\/v1\/object\/(sign\/backgrounds|public\/genre-icons)\//, cache: "images-v1", max: 150 },
+  { path: /^\/storage\/v1\/object\/public\/fgo-art\//, cache: "fgo-art-v1", max: 3000 },
+];
 
 /** The URL without its query: the signed URL's token, or a retry's cache buster. */
 const cacheKey = (url: URL) => `${url.origin}${url.pathname}`;
 
-async function trimImageCache(cache: Cache) {
+async function trimImageCache(cache: Cache, max: number) {
   const keys = await cache.keys();
   // Keys come back oldest first.
-  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_IMAGES)).map(key => cache.delete(key)));
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - max)).map(key => cache.delete(key)));
 }
 
-async function cachedImage(request: Request, url: URL): Promise<Response> {
-  const cache = await caches.open(IMAGE_CACHE);
+async function cachedImage(request: Request, url: URL, store: ImageStore): Promise<Response> {
+  const cache = await caches.open(store.cache);
   const key = cacheKey(url);
   const kept = await cache.match(key);
   if (kept) return kept;
@@ -56,14 +66,16 @@ async function cachedImage(request: Request, url: URL): Promise<Response> {
   const response = await fetch(request.url, { mode: "cors", credentials: "omit" });
   if (response.ok) {
     await cache.put(key, response.clone());
-    trimImageCache(cache);
+    trimImageCache(cache, store.max);
   }
   return response;
 }
 
+const storeFor = (url: URL) => IMAGE_STORES.find(store => store.path.test(url.pathname));
+
 registerRoute(
-  ({ url, request }) => request.method === "GET" && IMAGE_PATH.test(url.pathname),
-  ({ request, url }) => cachedImage(request, url).catch(() => fetch(request)),
+  ({ url, request }) => request.method === "GET" && !!storeFor(url),
+  ({ request, url }) => cachedImage(request, url, storeFor(url)!).catch(() => fetch(request)),
 );
 
 // ---- Push notifications -----------------------------------------------------------------------------

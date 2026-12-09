@@ -85,10 +85,26 @@ export interface HubModule extends ModuleManifest {
 
 export type ToastType = "info" | "success" | "warning" | "error";
 
+/** A button in a toast, e.g. Undo. Pressing it also closes the toast. */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+export interface ToastOptions {
+  type?: ToastType;
+  action?: ToastAction;
+  /** Stays until closed, for a message that needs reading (e.g. how to allow notifications). */
+  persistent?: boolean;
+}
+
 /** What the hub does for modules, so they don't each bring their own frame, toasts or routing. */
 export interface HostServices {
-  /** A short message in the hub's toasts. */
-  toast(message: string, type?: ToastType): void;
+  /**
+   * A short message in the hub's toasts (at most three; the same message twice shows once). It stays
+   * longer for warnings, errors and toasts with an action; `type` alone is the same as `{ type }`.
+   */
+  toast(message: string, options?: ToastType | ToastOptions): void;
   /**
    * A notification outside the app's window: a native one in the desktop app (shown even when the
    * hub is hidden in the tray); elsewhere, for now, a toast.

@@ -95,12 +95,12 @@ then commit the updated submodule in the hub.
 
 ### Phase 3: the hub's services
 
-- [ ] rae-hub: the toast features from the calendar (decision 4): an optional action (Undo),
+- [x] rae-hub: the toast features from the calendar (decision 4): an optional action (Undo),
       merging repeats, durations by type, at most three.
-- [ ] calendar-app: in module mode, its toasts go to `host.toast`.
-- [ ] calendar-app: desktop reminders and the start-up summary through `host.notify` instead of
+- [x] calendar-app: in module mode, its toasts go to `host.toast`.
+- [x] calendar-app: desktop reminders and the start-up summary through `host.notify` instead of
       calling the Tauri plugin itself; the hub's desktop app shows them.
-- [ ] calendar-app: `host.setBadge` with the number of overdue tasks, on the hub's card and tab.
+- [x] calendar-app: `host.setBadge` with the number of overdue tasks, on the hub's card and tab.
 - [ ] Check: Undo from a toast, a reminder as a native notification in the hub's desktop app, the
       badge going up and down.
 

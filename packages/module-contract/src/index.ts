@@ -11,7 +11,9 @@
 // Layout: the hub draws its bar at the top of the page and the module's screen below it, in the
 // page's flow. A module's fixed layers (overlays, sheets, progress bars) start at the CSS variable
 // --hub-top (the bar's bottom edge, status bar included) so they don't cover the hub's bar;
-// --safe-top and --safe-bottom hold the phone's status bar and home indicator.
+// --safe-top and --safe-bottom hold the phone's status bar and home indicator. A module that draws a
+// bar at the bottom of the screen sets --module-bottom-bar to its height (home indicator not
+// included) while it's open, and the hub keeps its toasts above it.
 //
 // Shipped as TypeScript source: the hub's bundler compiles it. Only types and small functions, so a
 // module's repository can depend on it without pulling in the hub.

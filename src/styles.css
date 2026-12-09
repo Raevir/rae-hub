@@ -13,6 +13,9 @@
      it and its 1px border. Modules keep their fixed layers (overlays, sheets) below --hub-top. */
   --hub-bar-h: 3.5rem;
   --hub-top: calc(var(--safe-top) + var(--hub-bar-h) + 1px);
+  /* Height of a bar the open module draws at the bottom of the screen, without the home indicator
+     under it (the calendar's on phones). The module sets it; the hub keeps its toasts above it. */
+  --module-bottom-bar: 0px;
   color-scheme: dark;
 }
 

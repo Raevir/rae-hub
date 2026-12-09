@@ -44,9 +44,11 @@ then commit the updated submodule in the hub.
    project, the session carries over.
 4. **Toasts:** move the calendar's toast features into the hub's toasts (`toast` gains an optional
    action) and have the calendar use `host.toast`, so there's one toast area.
-5. **Navigation inside the hub:** a compact toolbar at the top of the calendar's content (view
-   switch, Upcoming, +, Filters, More) instead of its header and bottom bar; the views become
-   addresses: `/m/calendar` (tasks), `/m/calendar/calendar`, `/m/calendar/upcoming`.
+5. **Navigation inside the hub:** the calendar keeps its own controls: the pull-down header on
+   desktop (below the hub's bar) and the bottom bar on phones (the hub keeps its toasts above it,
+   `--module-bottom-bar`). The views become addresses: `/m/calendar` (tasks),
+   `/m/calendar/calendar`, `/m/calendar/upcoming`. (A compact toolbar at the top of the content
+   was tried first and dropped: two bars at the top, out of thumb reach, icon-only on phones.)
 6. **Backend and hosting move to the hub:** the `supabase/` folder (migrations, server functions)
    moves from calendar-app to this repository with its migration history unchanged, so
    `supabase db push` keeps working; Cloudflare hosting is the hub's (see Phase 5).
@@ -86,6 +88,9 @@ then commit the updated submodule in the hub.
       bar (toolbar sticks below it while scrolling), Filters/More/Categories, Back through the
       views, leaving the calendar removes the marker. Fixed on the way: on phones the task grid
       was wider than the screen (a wrapping flex column grows to its widest card).
+- [x] Replaced `ModuleToolbar` with the calendar's own header (desktop, F2 again) and bottom bar
+      (phones), as on its own; the hub's toasts stay above a module's bottom bar
+      (`--module-bottom-bar`, set by the calendar's `module.css`).
 
 ### Phase 3: the hub's services
 

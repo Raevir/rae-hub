@@ -55,15 +55,37 @@ async function trimImageCache(cache: Cache, max: number) {
   await Promise.all(keys.slice(0, Math.max(0, keys.length - max)).map(key => cache.delete(key)));
 }
 
+// Storage answers 429 (SlowDown) when too many requests come at once, as a page of hundreds of
+// faces does: so a few at a time, and a 429 is tried again after a pause.
+const MAX_FETCHES = 6;
+const RETRY_DELAYS = [500, 1500, 4000];
+let fetching = 0;
+const waiting: (() => void)[] = [];
+
+async function limitedFetch(url: string): Promise<Response> {
+  if (fetching >= MAX_FETCHES) await new Promise<void>(resolve => waiting.push(resolve));
+  fetching++;
+  try {
+    for (let attempt = 0; ; attempt++) {
+      // Fetched with CORS (Storage allows it), so the response can be checked and kept; an image
+      // request's own no-cors response couldn't be.
+      const response = await fetch(url, { mode: "cors", credentials: "omit" });
+      if (response.status !== 429 || attempt >= RETRY_DELAYS.length) return response;
+      await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS[attempt]));
+    }
+  } finally {
+    fetching--;
+    waiting.shift()?.();
+  }
+}
+
 async function cachedImage(request: Request, url: URL, store: ImageStore): Promise<Response> {
   const cache = await caches.open(store.cache);
   const key = cacheKey(url);
   const kept = await cache.match(key);
   if (kept) return kept;
 
-  // Fetched with CORS (Storage allows it), so the response can be checked and kept; an image
-  // request's own no-cors response couldn't be.
-  const response = await fetch(request.url, { mode: "cors", credentials: "omit" });
+  const response = await limitedFetch(request.url);
   if (response.ok) {
     await cache.put(key, response.clone());
     trimImageCache(cache, store.max);

@@ -2,6 +2,7 @@
 import { ComponentType, lazy, ReactNode, Suspense, useMemo } from "react";
 import { CONTRACT_VERSION, HubModule, isCompatible, ModuleProps } from "@reavir/module-contract";
 import { useHost } from "../host";
+import { useAccount } from "../account";
 import { navigate } from "../router";
 import { ModuleErrorBoundary } from "./ModuleErrorBoundary";
 
@@ -31,6 +32,7 @@ function Notice({ title, children, back = false }: { title: string; children?: R
 
 export function ModuleView({ module, rest }: { module: HubModule | null; rest: string }) {
   const { servicesFor } = useHost();
+  const account = useAccount();
   const host = useMemo(() => (module ? servicesFor(module.id) : null), [servicesFor, module]);
 
   if (!module || !host) {
@@ -50,7 +52,7 @@ export function ModuleView({ module, rest }: { module: HubModule | null; rest: s
     // One module failing doesn't take the hub down with it.
     <ModuleErrorBoundary key={module.id} name={module.name}>
       <Suspense fallback={<Notice title={`Opening ${module.name}…`} />}>
-        <Screen host={host} path={rest} />
+        <Screen host={host} path={rest} account={account} />
       </Suspense>
     </ModuleErrorBoundary>
   );

@@ -7,7 +7,8 @@ import type { HubModule } from "@reavir/module-contract";
 import { modules } from "../modules";
 import { navigate } from "../router";
 import { useHost } from "../host";
-import { HomeIcon, ModuleGlyph } from "./icons";
+import { useAccount } from "../account";
+import { HomeIcon, ModuleGlyph, SignOutIcon } from "./icons";
 
 /** The full-bleed, largest copy of the app icon (pwa-192.png has rounded corners drawn in). */
 const APP_ICON = "/pwa-512.png";
@@ -48,6 +49,7 @@ export function HubNav({ current, home }: { current: HubModule | null; home: boo
 
 function Rail({ current, home }: { current: HubModule | null; home: boolean }) {
   const { badges } = useHost();
+  const { user, signOut } = useAccount();
 
   return (
     <nav
@@ -72,6 +74,14 @@ function Rail({ current, home }: { current: HubModule | null; home: boolean }) {
           <ModuleGlyph module={module} className="h-[22px] w-[22px]" />
         </RailItem>
       ))}
+
+      {/* The account, for the whole hub: at the bottom, out of the way. */}
+      <div className="mt-auto mb-3 flex w-full flex-col items-center lg:items-stretch">
+        <p className="max-lg:hidden truncate px-3 pb-1 text-xs text-gray-500" title={user.email}>{user.email}</p>
+        <RailItem label="Sign out" active={false} onClick={signOut}>
+          <SignOutIcon className="h-[22px] w-[22px]" />
+        </RailItem>
+      </div>
     </nav>
   );
 }
@@ -171,6 +181,7 @@ function MenuButton({ open, onClick }: { open: boolean; onClick: () => void }) {
 
 function Drawer({ open, current, onClose }: { open: boolean; current: HubModule | null; onClose: () => void }) {
   const { badges } = useHost();
+  const { user, signOut } = useAccount();
 
   // While open: the page behind doesn't scroll, and Escape closes it.
   useEffect(() => {
@@ -224,6 +235,13 @@ function Drawer({ open, current, onClose }: { open: boolean; current: HubModule 
               <ModuleGlyph module={module} className="h-5 w-5" />
             </DrawerItem>
           ))}
+        </div>
+
+        <div className="mt-auto flex flex-col gap-0.5 border-t border-white/[0.06] px-2 pt-2 pb-2">
+          <p className="truncate px-3 pb-1 text-xs text-gray-500">Signed in as {user.email}</p>
+          <DrawerItem active={false} onClick={signOut} label="Sign out">
+            <SignOutIcon className="h-5 w-5" />
+          </DrawerItem>
         </div>
       </nav>
     </div>

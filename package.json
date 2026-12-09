@@ -23,6 +23,7 @@
     "@reavir/calendar": "*",
     "@reavir/example-module": "*",
     "@reavir/module-contract": "*",
+    "@supabase/supabase-js": "^2.120.0",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-autostart": "^2.7.0",
     "@tauri-apps/plugin-notification": "^2.3.3",

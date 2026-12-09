@@ -66,12 +66,20 @@ A package with two entry points (see `modules/example`):
 - `<package>/manifest`: id, name, icon, colour and the contract version it was made for. The hub
   reads it on start, for the start screen and navigation.
 - `<package>`: default export, the module's screen, a React component taking `ModuleProps`
-  (`host` services and its `path` inside the hub). Loaded only when the module is opened.
+  (`host` services, its `path` inside the hub and the signed-in `account`). Loaded only when the
+  module is opened.
+
+**One sign-in for the whole hub.** The hub shows its sign-in screen until there is a session, and
+has the only Supabase client (`src/lib/supabase.ts`). Modules get it through `account`
+(`account.supabase`, `account.user`, `account.signOut()`, `account.watchRequests()` for a loading
+indicator) and never make a client of their own: two in one page would both manage the session.
+Sign out is in the hub's navigation; it empties the image cache and reloads, so nothing of one
+account stays in memory for the next.
 
 A module draws only its content. It doesn't bring:
 
 - page-wide CSS (no Tailwind import, no styles on `html`/`body`); the hub provides those;
-- its own header, bottom bar, toasts or sign-in screen;
+- its own header, bottom bar, toasts, sign-in screen or Supabase client;
 - listeners on the whole document (keyboard shortcuts) unless it removes them when closed;
 - its own `react`, `react-dom` or `@reavir/module-contract`: they are `peerDependencies`, so
   there's one copy, the hub's.
@@ -252,7 +260,7 @@ Notes and the detailed plan for the calendar module are in [TODO.md](TODO.md).
       done; the first build needs the C++ Build Tools installed.
 - [ ] The calendar as the first real module: a module entry in calendar-app, using the hub's
       services instead of its own frame, toasts and sign-in.
-- [ ] One sign-in in the hub, handed to modules.
+- [x] One sign-in in the hub, handed to modules (`account` in `ModuleProps`).
 - [x] Installable app: manifest, icons and service worker (push notifications for all modules);
       in use on the iPhone, replacing the calendar's own Home Screen app.
 - [x] Hosting on Cloudflare: set up in the repository (`wrangler.jsonc`, `public/_headers`,

@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { HostProvider } from "./host";
+import { AccountGate } from "./account";
 import { registerSW } from "virtual:pwa-register";
 import { isTauri } from "./lib/platform";
 import "./styles.css";
@@ -13,7 +14,9 @@ if (!isTauri()) registerSW({ immediate: true });
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <HostProvider>
-      <App />
+      <AccountGate>
+        <App />
+      </AccountGate>
     </HostProvider>
   </StrictMode>,
 );

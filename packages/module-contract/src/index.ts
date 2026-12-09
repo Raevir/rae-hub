@@ -20,7 +20,12 @@
 //
 // Shipped as TypeScript source: the hub's bundler compiles it. Only types and small functions, so a
 // module's repository can depend on it without pulling in the hub.
+//
+// Sign-in: one for the whole hub. The hub makes the only Supabase client, shows its sign-in screen
+// until there is a session, and hands modules the signed-in Account; a module never signs in or out
+// on its own or makes a client of its own (two clients in one page would both refresh the session).
 import type { ComponentType } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Version of this contract. A module states the version it was made for; the hub refuses one made
@@ -55,6 +60,22 @@ export interface ModuleProps {
   host: HostServices;
   /** The part of the address after /m/<id>, e.g. "/task/42"; "/" for the module's start. */
   path: string;
+  /** The signed-in account; the hub opens modules only after signing in. */
+  account: Account;
+}
+
+/** The account signed in to the hub, and its connection to the hub's Supabase project. */
+export interface Account {
+  user: { id: string; email?: string };
+  /** The hub's Supabase client, signed in as `user`: for the module's data, files and live updates. */
+  supabase: SupabaseClient;
+  /** Signs out of the whole hub (every module), back to the hub's sign-in screen. */
+  signOut(): Promise<void>;
+  /**
+   * Calls `listener` with each request the client sends from now on, until the returned function is
+   * called: for a module's "something is loading" indicator.
+   */
+  watchRequests(listener: (request: Promise<unknown>) => void): () => void;
 }
 
 /** A module as the hub lists it: its manifest, and how to load its screen. */

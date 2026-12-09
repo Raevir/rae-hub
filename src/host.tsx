@@ -71,7 +71,7 @@ export function HostProvider({ children }: { children: ReactNode }) {
       {children}
       {/* Toasts: bottom centre, above the home indicator on phones and above the module's bottom
           bar, if it has one. Over the calendar's bars (z-100) and sheets (z-150), under its dialogs. */}
-      <div className="fixed inset-x-0 bottom-0 z-160flex flex-col items-center gap-2 px-3 pb-[calc(var(--safe-bottom)+var(--module-bottom-bar)+1rem)] pointer-events-none">
+      <div className="fixed inset-x-0 bottom-0 z-160 flex flex-col items-center gap-2 px-3 pb-[calc(var(--safe-bottom)+var(--module-bottom-bar)+1rem)] pointer-events-none">
         {toasts.map(t => {
           const { Icon, color } = TOAST_ICON[t.type];
           return (

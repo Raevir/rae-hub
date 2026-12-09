@@ -39,9 +39,10 @@ then commit the updated submodule in the hub.
 2. **Supabase settings:** one project for the hub and its modules (the calendar's existing one), so
    the normal names (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY`) in the
    hub's `.env`; `modules/calendar/.env` has the same, for running the calendar on its own.
-3. **Sign-in, until the hub has its own:** the module keeps its sign-in screen, drawn inside the
-   hub's frame. Moving it to the hub is a later step ("One sign-in" in README.md); with one
-   project, the session carries over.
+3. **Sign-in: the hub's.** (First the module kept its own sign-in screen inside the hub's frame.)
+   Now the hub signs in once for every module and hands them its Supabase client and account
+   (`account` in `ModuleProps`); in the hub the calendar uses them instead of its own client
+   (`connectToHub` in `src/lib/supabase.ts`), and keeps its own sign-in only when run on its own.
 4. **Toasts:** move the calendar's toast features into the hub's toasts (`toast` gains an optional
    action) and have the calendar use `host.toast`, so there's one toast area.
 5. **Navigation inside the hub:** the calendar keeps its own controls: the pull-down header on
@@ -148,3 +149,103 @@ then commit the updated submodule in the hub.
       `wrangler` and the Cloudflare badges from calendar-app.
 - [ ] Rule from then on: database changes stay compatible with the calendar code the hub is built
       with (add first, remove later).
+
+## Plan: FGO as a module (rebuild of fgo-analytics)
+
+**Goal:** fgo-analytics is rebuilt from scratch as the hub's module `@reavir/fgo` at `/m/fgo`:
+game data from Atlas Academy instead of scraping Fandom and appmedia.jp, its data in the hub's
+Supabase project instead of SQLite and Express, and a layout that works on phones.
+
+### Decisions
+
+1. **Repository:** the fgo-analytics repository, rewritten in place: the module package at its
+   root, the old `frontend/`, `backend/` and `shared/` removed (they stay in git history). Work on a
+   `module` branch until the rebuild can replace the old app; then merge it into main. In the hub:
+   `modules/fgo` as a submodule, like the calendar.
+2. **Hub only:** no standalone mode (no own `main.tsx`, sign-in, PWA or service worker); it's
+   developed through the hub's dev server.
+3. **Sign-in:** the hub's (`account` in `ModuleProps`); the module never makes a Supabase client.
+4. **Game data from Atlas, imported by hand:** a sync script, run when a new servant comes out,
+   not an API call on every page view. The old Fandom/appmedia data and translations are dropped.
+   English: Atlas NA (official) where released; for Japan-only content, Atlas's community names
+   (`lang=en`) for now; effect text stays Japanese until "FGO translations" below is done.
+5. **Game data and progress apart:** catalog tables (the same for everyone, readable when signed
+   in, written only by the sync) and progress tables (per user, row-level security). A sync can
+   then never touch my levels and bonds.
+6. **Everything keyed by Atlas ids:** servant ids (e.g. 100100), skill, Noble Phantasm and trait
+   ids are the same in JP and NA, so the two regions join by id (checked: Artoria's skills and NP
+   match; the NA file lacks only the JP-only upgrade). `collection_no` is the number shown in game.
+7. **Images:** icons and portraits downloaded once from Atlas, shrunk to WebP (sharp), stored in a
+   public Supabase Storage bucket (`fgo-art`: game art, nothing personal); the hub's service worker
+   keeps them on the device.
+8. **Names:** tables prefixed `fgo_` in the `public` schema (a separate `fgo` schema would have to
+   be exposed in the API settings); migrations in the hub's `supabase/migrations`, the sync script
+   in the module's repository (`scripts/`), using the service-role key from a local `.env`.
+
+### Data (first draft)
+
+- Catalog: `fgo_servants` (id, collection_no, names JP/EN with `en_source`, class, rarity,
+  attribute, gender, cards, lv_max, bond_growth, image paths, `na_released`), `fgo_skills`
+  (id, names, details, cooldowns, icon), `fgo_servant_skills` (servant, skill, kind
+  active/passive/append, num, priority, unlock condition: rank-ups are separate rows),
+  `fgo_noble_phantasms` (id, servant, num, priority, name, ruby, rank, type, card, details,
+  effect flags), `fgo_traits` (Atlas id and key, display names), `fgo_servant_traits`.
+- Progress: `fgo_owned_servants` (user, servant, level, ascension, bond level and points, NP
+  level), `fgo_owned_skills` (user, servant, kind, num, level).
+- The trait filter (all / any of the chosen traits) as a database function; the 20% bond CE check
+  (`BOND_20_CONDITIONS`: traits and classes) in the browser, with trait ids instead of names.
+
+### Sync script (Atlas → Supabase)
+
+- Politely: a generic User-Agent (`rae-hub-sync`), about one request a second, images and
+  unchanged servants skipped. Atlas `/info` tells whether JP/NA changed since the last sync.
+- New or changed servants: the small lists (`export/JP/basic_servant_lang_en.json`, 0.5 MB, and
+  `export/NA/basic_servant.json`) say which; then `/nice/JP/servant/{id}?lang=en` and, if released
+  there, `/nice/NA/servant/{id}` for each. The first full import may use the bulk exports instead
+  (`nice_servant_lang_en.json`, 67 MB) rather than ~1,000 single requests.
+- Writes with upserts, so running it twice changes nothing; `--dry-run` prints what would change.
+
+### Phase 1: foundation
+
+- [ ] fgo-analytics, branch `module`: the package `@reavir/fgo` (manifest, screen, `module.css`,
+      tsconfig) in place of the old app; `modules/fgo` submodule and entry in `src/modules.ts`.
+- [ ] Migration: catalog and progress tables, row-level security, the `fgo-art` bucket.
+- [ ] Sync script: servants, skills, Noble Phantasms, traits, images; checked on a few servants,
+      then the full import.
+
+### Phase 2: servants
+
+- [ ] The servant list: grid of portraits on desktop, a compact card list on phones; search (JP
+      and EN names), class, rarity and trait filters (a panel on desktop, a bottom sheet on phones);
+      sort; more loaded on scroll.
+- [ ] A servant's page or sheet: skills, append skills, NP, traits; editing my progress (level,
+      bond, skill levels, NP level) inline.
+- [ ] JP/EN switch (F1, as before), with furigana from the hand-made dictionary for now.
+
+### Phase 3: analysis
+
+- [ ] Traits page (the trait matrix of today's app), with Atlas traits.
+- [ ] The 20% bond CE check.
+- [ ] Check on phone and desktop sizes; then merge `module` into main in fgo-analytics.
+
+## Later (TBD): FGO translations
+
+Japanese comes from Atlas Academy's JP data; English content arrives on the English (NA) servers
+about two years later, so Japan-only servants, skills and Noble Phantasms need English from
+elsewhere. Decide and build after the FGO module works.
+
+- [ ] Japanese text from the Atlas JP export instead of scraping appmedia.jp.
+- [ ] English, in order of priority, recorded per text (an `en_source` column):
+      `official` (Atlas NA, once released there) > `manual` (my own override) > `community`
+      (Atlas's community name mappings, `lang=en`; confirm the export names in their docs) >
+      `machine` (see below). Each sync replaces `community`/`machine` with `official` when NA
+      catches up.
+- [ ] Machine translation of effect text, done once at import and stored: an LLM (Claude) given a
+      glossary and examples built from the official JP–NA pairs already released, so wording
+      matches the game's. DeepL with a glossary is the alternative.
+- [ ] Maybe later: build effect text from Atlas's structured functions and buffs (exact values for
+      every level, no translation), one template per buff type actually used.
+- [ ] Furigana generated at sync time (kuromoji / Sudachi for readings, JMdict for meanings), with
+      the hand-made dictionary (744 entries, about 57% of the kanji used) kept as overrides for game
+      terms; stored with the data instead of parsed on every render.
+- [ ] Meanings in a tap-friendly popover instead of `title` (which phones don't show).

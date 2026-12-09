@@ -16,6 +16,8 @@ src/                       the hub (React, Vite, Tailwind): frame, start screen,
 index.html, vite.config.ts the hub's page and build
 src-tauri/                 the Windows desktop app (Tauri), a window around the hub
 wrangler.jsonc, public/_headers   hosting on Cloudflare
+supabase/                  the backend: database migrations and server functions (Supabase)
+scripts/                   deploy and set-up scripts
 package.json               the hub's dependencies and scripts, and the workspaces below
 packages/module-contract/  the agreement between hub and modules (types, manifest, version)
 modules/                   the modules' code: one folder per module (npm workspaces)
@@ -108,7 +110,9 @@ Set-up (once), in the Cloudflare dashboard:
 
 1. **Workers & Pages → Create → Import a repository**: connect GitLab and pick `Reavir/rae-hub`.
    Keep the name `rae-hub` (it must match `name` in `wrangler.jsonc`).
-2. Build settings: build command `npm run build`, deploy command `npx wrangler deploy`.
+2. Build settings: build command `npm run build`, deploy command
+   `npx wrangler deploy && node scripts/announce-deploy.mjs` (the second part sends "Rae Hub has
+   been updated" to your devices; see "Update notifications" below).
 3. **Settings → Build → Variables and secrets**: add the three `VITE_` variables from `.env`
    (`.env.example` lists them). They must be *build* variables: the hub is static, there are no
    runtime variables. After changing them, start a new build.
@@ -130,6 +134,86 @@ Cloudflare didn't fetch it. Then:
    `git config --global url."https://${CALENDAR_DEPLOY_USER}:${CALENDAR_DEPLOY_TOKEN}@gitlab.com/".insteadOf "https://gitlab.com/" && git submodule update --init --recursive && npm ci && npm run build`.
 
 Without Git: `npx wrangler login` once, then `npm run deploy` (builds with your `.env`).
+
+**Update notifications.** After each deploy, devices with notifications on get "Rae Hub has been
+updated" with the latest commit's subject; tapping it opens the hub, which then loads the new
+version. Set-up, once:
+
+The function is `supabase/functions/announce-update` (see "Backend (Supabase)"). From the hub's
+folder, with the project linked:
+
+1. Make a random secret (e.g. `node -e "console.log(crypto.randomUUID())"`) and give it to
+   Supabase: `npx supabase secrets set DEPLOY_NOTIFY_SECRET=<secret>`.
+2. Deploy the function: `npx supabase functions deploy announce-update --use-api --no-verify-jwt`
+   (again after changing it).
+3. Add `DEPLOY_NOTIFY_SECRET` with the same value as a **secret** build variable in Cloudflare,
+   and to your `.env` for `npm run deploy`. Without it, deploys just don't notify.
+
+## Backend (Supabase)
+
+One Supabase project for the hub and all its modules (the calendar's, reused, so all data stays
+where it is). Everything for it is in `supabase/`:
+
+| Part | Where | What it does |
+|---|---|---|
+| Database and files | `supabase/migrations/` | Postgres tables, Row Level Security (each user sees only their own data), Storage buckets for images and icons. |
+| Server job | `supabase/functions/tick/` | Runs every minute (`pg_cron`): creates recurring tasks, sends reminders as Web Push and to the desktop app. |
+| Update notification | `supabase/functions/announce-update/` | After each deploy: "Rae Hub has been updated" (see "Update notifications" above). |
+| Shared rules | `supabase/functions/_shared/` | Recurrence rules, notification wording, timezones; used by the server job, and copied into the calendar (below). |
+
+Commands are run in the hub's folder. Nothing on Supabase changed when this moved here from
+calendar-app: same project, same functions, same schedule, same migration history.
+
+### Setting it up from scratch
+
+1. Create a project at [supabase.com](https://supabase.com) (a region close to you). In
+   **Data access**: keep **Enable Data API** on, turn **Grant API access to new tables
+   automatically** off (the migrations grant access themselves), keep **Enable RLS on new
+   tables automatically** on.
+2. Link the hub to it and create the database (tables, access rules, storage, server-job
+   functions, schedule):
+   ```
+   npx supabase login
+   npx supabase link --project-ref <project ref>
+   npx supabase db push --remote
+   ```
+   The project ref is the `<ref>` in `https://<ref>.supabase.co`. An existing project only needs
+   the `link`, once per machine.
+3. Create your account: **Authentication → Users → Add user** (email and password). Then turn off
+   sign-ups: **Authentication → Sign In / Providers → Allow new users to sign up** off.
+4. Generate the Web Push keys and the secret the schedule uses to call the job:
+   ```
+   npm run secrets:tick -- --subject mailto:<your email>
+   ```
+   This writes `supabase/.env.functions` (git-ignored). **Keep this file**: new keys mean every
+   device has to turn reminders on again. It also prints the next steps, which are:
+5. Upload the job's secrets: `npx supabase secrets set --env-file supabase/.env.functions`.
+6. In the dashboard's **SQL Editor**, store the project address and the job's secret for the
+   schedule:
+   ```sql
+   select vault.create_secret('https://<project ref>.supabase.co', 'project_url');
+   select vault.create_secret('<TICK_SECRET from supabase/.env.functions>', 'tick_secret');
+   ```
+7. Deploy the job (`--use-api` bundles it on Supabase's side, so Docker isn't needed):
+   `npx supabase functions deploy tick --use-api --no-verify-jwt`.
+8. Check that the schedule calls it, after a minute or two, in the SQL Editor:
+   ```sql
+   select status_code, content, created from net._http_response order by created desc limit 3;
+   ```
+   Expect `200` and something like `{"created":0,"reminded":0,"pushed":0,...}` every minute.
+9. `VITE_VAPID_PUBLIC_KEY` in `.env` (and Cloudflare's build variables) is the `VAPID_PUBLIC_KEY`
+   from `supabase/.env.functions`.
+
+### Making changes
+
+| Change | What to do |
+|---|---|
+| New migration (`supabase/migrations/`) | `npx supabase db push --remote` |
+| Server job (`supabase/functions/tick/`) | `npx supabase functions deploy tick --use-api --no-verify-jwt` |
+| Update notification (`supabase/functions/announce-update/`) | `npx supabase functions deploy announce-update --use-api --no-verify-jwt` |
+| Shared rules (`supabase/functions/_shared/`) | Deploy `tick`, and copy the changed file to `modules/calendar/src/shared/` (commit it there too). `npm test` fails while a copy differs. |
+
+The server functions' tests run with the hub's (`npm test`).
 
 ## Home Screen app (phones)
 

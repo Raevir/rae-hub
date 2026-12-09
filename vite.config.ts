@@ -49,8 +49,9 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
   },
   test: {
-    // The hub's own tests; each module runs its tests in its own repository.
-    include: ["src/**/*.test.{ts,tsx}", "packages/**/*.test.{ts,tsx}"],
+    // The hub's own tests, its server functions' included; each module runs its tests in its own
+    // repository.
+    include: ["src/**/*.test.{ts,tsx}", "packages/**/*.test.{ts,tsx}", "supabase/**/*.test.ts"],
   },
   // Keep Rust's errors visible in the terminal during `npm run tauri dev`.
   clearScreen: false,

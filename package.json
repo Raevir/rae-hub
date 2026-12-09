@@ -15,7 +15,9 @@
     "typecheck": "tsc --noEmit -p . && npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "tauri": "tauri",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy && npm run announce-deploy",
+    "announce-deploy": "node --env-file-if-exists=.env scripts/announce-deploy.mjs",
+    "secrets:tick": "node scripts/create-tick-secrets.mjs"
   },
   "dependencies": {
     "@reavir/calendar": "*",

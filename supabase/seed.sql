@@ -1,0 +1,4 @@
+-- Local development seed (runs on `supabase db reset`).
+--
+-- Default categories and genres are per user, so they are not seeded here: the app calls
+-- `public.seed_reference_data()` after signing in (see the initial schema migration).

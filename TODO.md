@@ -114,17 +114,15 @@ then commit the updated submodule in the hub.
 
 ### Phase 5: backend and hosting in the hub
 
-- [ ] Move `supabase/` (config, migrations with their names unchanged, functions, seed) and the
-      backend scripts (`scripts/create-tick-secrets.mjs`) from calendar-app to this repository;
-      `npx supabase link` here. Nothing changes on Supabase itself: same project, same functions,
-      same cron job.
-- [ ] Decide where the code shared by the calendar's screens and its server function lives:
-      `src/lib/recurrence.ts` and `src/lib/dueSummary.ts` import
-      `supabase/functions/_shared/recurrenceRules.ts` and `notificationText.ts`, which would move
-      away from the calendar. Options: keep them in calendar-app (e.g. `src/shared/`) and have the
-      hub's server function use them from `modules/calendar` (check that `supabase functions
-      deploy` bundles files from outside `supabase/`), or keep them in the hub and copy them into
-      the calendar with a check that the copies match.
+- [x] Moved `supabase/` (config, migrations with their names unchanged, functions, seed) and
+      `scripts/create-tick-secrets.mjs` (`npm run secrets:tick`) from calendar-app to this
+      repository; `npx supabase link` here (README.md, "Backend (Supabase)"). Nothing changed on
+      Supabase itself: same project, same functions, same cron job. The server functions' tests
+      run with the hub's.
+- [x] The code shared by the calendar's screens and the server job (`recurrenceRules.ts`,
+      `notificationText.ts`, `timezone.ts`): the originals are in the hub
+      (`supabase/functions/_shared/`), the calendar keeps exact copies in `src/shared/` so it still
+      runs on its own; `calendarCopies.test.ts` fails while a copy differs.
 - [x] Hosting in the repository: `wrangler.jsonc` (Worker `rae-hub`, SPA fallback for `/m/...`),
       `public/_headers`, `npm run deploy`; checked with `wrangler deploy --dry-run`.
 - [x] Hosting in the Cloudflare dashboard: connect `Reavir/rae-hub`, the three `VITE_` build

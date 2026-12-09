@@ -9,10 +9,12 @@
 //                         loaded only when the module is opened.
 //
 // Layout: the hub draws its navigation and the module's screen beside it, in the page's flow: below
-// 640px a bar at the top, from 640px a rail down the left side. A module's fixed layers (overlays,
-// sheets, progress bars) start at the CSS variable --hub-top (the bar's bottom edge, status bar
-// included; 0 with the rail); its fixed bars also start at --hub-left (the rail's right edge; 0
-// with the bar) so they don't cover the rail, while overlays may dim it. --safe-top and --safe-bottom hold the phone's status bar and home indicator. A module that draws a
+// 640px a bar at the top, from 640px a rail down the left side. A module's fixed bars (headers,
+// progress bars) start at the CSS variable --hub-top (the bar's bottom edge, status bar included;
+// 0 with the rail) and --hub-left (the rail's right edge; 0 with the bar), so they don't cover the
+// navigation. Its overlays (dialogs, sheets) dim the whole screen, the navigation too, and keep
+// their content clear of the status bar. --safe-top and --safe-bottom hold the phone's status bar
+// and home indicator. A module that draws a
 // bar at the bottom of the screen sets --module-bottom-bar to its height (home indicator not
 // included) while it's open, and the hub keeps its toasts above it.
 //

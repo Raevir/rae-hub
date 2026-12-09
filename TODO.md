@@ -219,9 +219,23 @@ Supabase project instead of SQLite and Express, and a layout that works on phone
       Atlas for three servants.
 - [x] The hub's service worker keeps the `fgo-art` images (cache `fgo-art-v1`, not emptied on
       signing out: game art, the same for everyone).
-- [ ] Apply it: `npx supabase db push --remote` (hub), `.env` in `modules/fgo`, then
-      `npm run sync -- --only=1,2,487` and check the screen in `npm run dev`; then `npm run sync`
-      for the rest (bulk export files, ~10 min of images).
+- [x] Applied: both FGO migrations pushed (`20261209090000_fgo.sql`, and
+      `20261209100000_fgo_priority_integer.sql`: Atlas's priorities can be as large as an id);
+      `npm run sync only=1,2,487` worked (Mash, Altria, Dynamite Rikyu).
+- [ ] **Next: the full import, on the other machine.** The database is ready there too (migrations
+      are on Supabase, not per machine); only the code and the key are needed:
+      1. Get the latest: `git pull` in the hub, then `git submodule update --init` and, in
+         `modules/fgo`, `git switch module` and `git pull` (submodules check out without a branch;
+         FGO's work is on `module`).
+      2. `npm install` in the hub.
+      3. The hub's `.env` with `VITE_SUPABASE_URL` (the sync takes the project's address from it),
+         and `modules/fgo/.env` with `SUPABASE_SERVICE_ROLE_KEY=<the secret key>` (Supabase:
+         Project Settings → API Keys). Neither is in git.
+      4. In `modules/fgo`: `npm run sync dry-run` (should say ~472 servants to sync: all but the
+         three done), then `npm run sync`. It downloads Atlas's two bulk files (~70 and ~46 MB) once,
+         then uploads ~1,200 images (about 10 minutes); safe to stop and run again, it skips what's
+         stored. Options take no dashes (`only=2,487`, not `--only`), for PowerShell's sake.
+      5. Check: `npm run sync dry-run` says it's syncing 0; FGO in `npm run dev` shows every face.
 
 ### Phase 2: servants
 

@@ -26,6 +26,7 @@ modules/                   the modules' code: one folder per module (npm workspa
 
 ```bash
 git submodule update --init   # once modules are added as submodules (see below)
+git config submodule.recurse true   # once per machine: `git pull` then updates modules/ too
 npm install
 npm run dev                   # http://localhost:1430
 ```

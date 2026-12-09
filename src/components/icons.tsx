@@ -15,6 +15,7 @@ type IconProps = { className?: string };
 
 export const ChevronLeft = (p: IconProps) => <Svg {...p}><path d="m14.5 18-6-6 6-6" /></Svg>;
 export const ChevronRight = (p: IconProps) => <Svg {...p}><path d="m9.5 18 6-6-6-6" /></Svg>;
+export const HomeIcon = (p: IconProps) => <Svg {...p}><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1Z" /></Svg>;
 export const InfoIcon = (p: IconProps) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Svg>;
 export const SuccessIcon = (p: IconProps) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></Svg>;
 export const WarningIcon = (p: IconProps) => <Svg {...p}><path d="M10.3 4.2 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" /><path d="M12 9.5v4M12 16.5h.01" /></Svg>;
@@ -26,11 +27,14 @@ const DEFAULT_ACCENT = "#64748b";
  * A module's icon in a tile of its accent colour: the module's own SVG, its short text, or the
  * first letter of its name.
  */
+const TILE = { sm: "h-7 w-7 rounded-lg", lg: "h-12 w-12 rounded-xl" };
+const GLYPH = { sm: "h-4 w-4", lg: "h-6 w-6" };
+
 export function ModuleIcon({ module, size }: { module: HubModule; size: "sm" | "lg" }) {
   const accent = module.accent ?? DEFAULT_ACCENT;
   const { icon: Icon } = module;
-  const tile = size === "lg" ? "h-12 w-12 rounded-xl" : "h-7 w-7 rounded-lg";
-  const glyph = size === "lg" ? "h-6 w-6" : "h-4 w-4";
+  const tile = TILE[size];
+  const glyph = GLYPH[size];
 
   return (
     <span
@@ -41,8 +45,22 @@ export function ModuleIcon({ module, size }: { module: HubModule; size: "sm" | "
       {typeof Icon === "function" ? (
         <Icon className={glyph} />
       ) : (
-        <span className={`font-semibold ${size === "lg" ? "text-lg" : "text-xs"}`}>{Icon ?? module.name.charAt(0)}</span>
+        <span className={`font-semibold ${size === "sm" ? "text-xs" : "text-lg"}`}>{Icon ?? module.name.charAt(0)}</span>
       )}
+    </span>
+  );
+}
+
+/**
+ * A module's icon alone, without a tile or its colour: in the colour of the text around it, as in
+ * the hub's navigation. Its own SVG, its short text, or the first letter of its name.
+ */
+export function ModuleGlyph({ module, className = "h-5 w-5" }: { module: HubModule; className?: string }) {
+  const { icon: Icon } = module;
+  if (typeof Icon === "function") return <Icon className={className} />;
+  return (
+    <span aria-hidden className={`flex items-center justify-center text-[15px] font-semibold leading-none ${className}`}>
+      {Icon ?? module.name.charAt(0)}
     </span>
   );
 }

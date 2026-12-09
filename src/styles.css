@@ -9,14 +9,30 @@
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  /* The hub's bar (TopBar), and how far down the page it reaches: its height, the status bar above
-     it and its 1px border. Modules keep their fixed layers (overlays, sheets) below --hub-top. */
-  --hub-bar-h: 3.5rem;
+  /* The hub's navigation (HubNav). Below 640px a bar at the top: --hub-top is how far down the page
+     it reaches (its height, the status bar above it, its 1px border). From 640px a rail down the
+     left side, wider with names from 1024px: --hub-left is how far it reaches (width and border).
+     Modules keep their fixed bars below --hub-top and right of --hub-left. */
+  --hub-bar-h: 3rem;
   --hub-top: calc(var(--safe-top) + var(--hub-bar-h) + 1px);
+  --hub-rail-w: 0px;
+  --hub-left: 0px;
   /* Height of a bar the open module draws at the bottom of the screen, without the home indicator
      under it (the calendar's on phones). The module sets it; the hub keeps its toasts above it. */
   --module-bottom-bar: 0px;
   color-scheme: dark;
+}
+
+/* The same widths as Tailwind's `sm` and `lg`. */
+@media (width >= 40rem) {
+  :root {
+    --hub-top: 0px;
+    --hub-rail-w: 4.5rem;
+    --hub-left: calc(var(--hub-rail-w) + 1px);
+  }
+}
+@media (width >= 64rem) {
+  :root { --hub-rail-w: 16rem; }
 }
 
 /* Nothing may make the page wider than the screen: on phones that lets it pan sideways, which looks

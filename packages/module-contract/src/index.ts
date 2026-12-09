@@ -8,10 +8,11 @@
 //   "<package>"           default export: the module's screen, a component taking ModuleProps;
 //                         loaded only when the module is opened.
 //
-// Layout: the hub draws its bar at the top of the page and the module's screen below it, in the
-// page's flow. A module's fixed layers (overlays, sheets, progress bars) start at the CSS variable
-// --hub-top (the bar's bottom edge, status bar included) so they don't cover the hub's bar;
-// --safe-top and --safe-bottom hold the phone's status bar and home indicator. A module that draws a
+// Layout: the hub draws its navigation and the module's screen beside it, in the page's flow: below
+// 640px a bar at the top, from 640px a rail down the left side. A module's fixed layers (overlays,
+// sheets, progress bars) start at the CSS variable --hub-top (the bar's bottom edge, status bar
+// included; 0 with the rail); its fixed bars also start at --hub-left (the rail's right edge; 0
+// with the bar) so they don't cover the rail, while overlays may dim it. --safe-top and --safe-bottom hold the phone's status bar and home indicator. A module that draws a
 // bar at the bottom of the screen sets --module-bottom-bar to its height (home indicator not
 // included) while it's open, and the hub keeps its toasts above it.
 //
@@ -36,7 +37,7 @@ export interface ModuleManifest {
   /** One line for the start screen. */
   description?: string;
   /**
-   * The module's icon on its card, tab and in the hub's bar: a component drawing an outline SVG in
+   * The module's icon on its card and in the hub's navigation: a component drawing an outline SVG in
    * `currentColor` on a 24 x 24 grid (the hub sets its size and colour through `className`).
    * A short text (one or two letters) also works; without either, the hub shows the name's first letter.
    */

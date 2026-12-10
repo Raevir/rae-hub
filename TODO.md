@@ -159,9 +159,9 @@ Supabase project instead of SQLite and Express, and a layout that works on phone
 ### Decisions
 
 1. **Repository:** the fgo-analytics repository, rewritten in place: the module package at its
-   root, the old `frontend/`, `backend/` and `shared/` removed (they stay in git history). Work on a
-   `module` branch until the rebuild can replace the old app; then merge it into main. In the hub:
-   `modules/fgo` as a submodule, like the calendar.
+   root, the old `frontend/`, `backend/` and `shared/` removed (they stay in git history). Work on
+   main, like the calendar (first on a `module` branch; main was fast-forwarded to it once the
+   import was done). In the hub: `modules/fgo` as a submodule, like the calendar.
 2. **Hub only:** no standalone mode (no own `main.tsx`, sign-in, PWA or service worker); it's
    developed through the hub's dev server.
 3. **Sign-in:** the hub's (`account` in `ModuleProps`); the module never makes a Supabase client.
@@ -207,9 +207,9 @@ Supabase project instead of SQLite and Express, and a layout that works on phone
 
 ### Phase 1: foundation
 
-- [x] fgo-analytics, branch `module`: the package `@reavir/fgo` (manifest, screen, tsconfig) in
+- [x] fgo-analytics: the package `@reavir/fgo` (manifest, screen, tsconfig) in
       place of the old app (the furigana dictionary kept: `src/data/furigana.json`);
-      `modules/fgo` submodule (`branch = module` in `.gitmodules`) and entry in `src/modules.ts`,
+      `modules/fgo` submodule and entry in `src/modules.ts`,
       **only in development** (`import.meta.env.DEV`) until Phase 3: the deployed hub doesn't list it.
 - [x] Migration `20261209090000_fgo.sql`: catalog and progress tables, row-level security, the
       `fgo-art` bucket. Checked on PGlite: users read the catalog but can't write it, see only their
@@ -222,20 +222,12 @@ Supabase project instead of SQLite and Express, and a layout that works on phone
 - [x] Applied: both FGO migrations pushed (`20261209090000_fgo.sql`, and
       `20261209100000_fgo_priority_integer.sql`: Atlas's priorities can be as large as an id);
       `npm run sync only=1,2,487` worked (Mash, Altria, Dynamite Rikyu).
-- [ ] **Next: the full import, on the other machine.** The database is ready there too (migrations
-      are on Supabase, not per machine); only the code and the key are needed:
-      1. Get the latest: `git pull` in the hub, then `git submodule update --init` and, in
-         `modules/fgo`, `git switch module` and `git pull` (submodules check out without a branch;
-         FGO's work is on `module`).
-      2. `npm install` in the hub.
-      3. The hub's `.env` with `VITE_SUPABASE_URL` (the sync takes the project's address from it),
-         and `modules/fgo/.env` with `SUPABASE_SERVICE_ROLE_KEY=<the secret key>` (Supabase:
-         Project Settings → API Keys). Neither is in git.
-      4. In `modules/fgo`: `npm run sync dry-run` (should say ~472 servants to sync: all but the
-         three done), then `npm run sync`. It downloads Atlas's two bulk files (~70 and ~46 MB) once,
-         then uploads ~1,200 images (about 10 minutes); safe to stop and run again, it skips what's
-         stored. Options take no dashes (`only=2,487`, not `--only`), for PowerShell's sake.
-      5. Check: `npm run sync dry-run` says it's syncing 0; FGO in `npm run dev` shows every face.
+- [x] The full import (`npm run sync` in `modules/fgo`): every servant and its images. To run
+      it on another machine: `git submodule update --init`, `git switch main` in `modules/fgo`,
+      `npm install` in the hub, the hub's `.env` (`VITE_SUPABASE_URL`) and `modules/fgo/.env`
+      (`SUPABASE_SERVICE_ROLE_KEY`, Supabase: Project Settings → API Keys); neither is in git.
+      Options take no dashes (`only=2,487`, `dry-run`), for PowerShell's sake.
+- [x] fgo-analytics: main fast-forwarded to `module`; the hub's submodule follows main.
 
 ### Phase 2: servants
 
@@ -250,8 +242,7 @@ Supabase project instead of SQLite and Express, and a layout that works on phone
 
 - [ ] Traits page (the trait matrix of today's app), with Atlas traits.
 - [ ] The 20% bond CE check.
-- [ ] Check on phone and desktop sizes; then merge `module` into main in fgo-analytics, set
-      `.gitmodules` back to main, and list FGO in production (`src/modules.ts`).
+- [ ] Check on phone and desktop sizes; then list FGO in production (`src/modules.ts`).
 
 ## Later (TBD): FGO translations
 

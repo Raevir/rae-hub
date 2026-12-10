@@ -106,8 +106,9 @@ then commit the updated submodule in the hub.
 
 ### Phase 4: tidying up
 
-- [ ] Both READMEs: how the calendar runs alone (local testing) and inside the hub; updating the
-      submodule; that calendar-app is no longer deployed on its own.
+- [x] Both READMEs: how the calendar runs alone (local testing) and inside the hub; updating the
+      submodule (and `git switch main` before working in one); that calendar-app is no longer
+      deployed on its own; its own service worker and desktop app only for running on its own.
 - [x] Note for later: the calendar's service worker and push reminders belong to the hub once it is
       an installable app ("Installable app" in README.md).
 - [ ] Note for later: names that could clash with future modules: `localStorage` keys, the image
@@ -135,8 +136,12 @@ then commit the updated submodule in the hub.
       Reminders found it, a pushed reminder shown, opens offline.
 - [x] On the iPhone, once the hub is deployed: install it, turn reminders on, check one arrives,
       then turn reminders off in the old Calendar app and delete it (README.md, "Home Screen app").
-- [ ] Notification taps open the hub's start screen: the server sends `url: "/"`. When the server
-      function moves here, send `/m/calendar` instead.
+- [x] Notification taps open the calendar: the server job sends `url: "/m/calendar"`
+      (`CALENDAR_URL`, `supabase/functions/tick/messages.ts`); the service worker, when the hub is
+      open already, brings it to the front and tells it to go there (`hub:open` message, main.tsx).
+- [ ] Deploy the server job for it: `npx supabase functions deploy tick --use-api --no-verify-jwt`
+      (the service worker part goes out with the hub's deploy). Then tap a reminder on the iPhone,
+      with the app closed and with it open on another screen.
 - [x] calendar-app's repository no longer deploys itself: `wrangler.jsonc`, `public/_headers`, the
       `deploy` script, `wrangler` (and its 114 locked packages) and the Cloudflare badges removed;
       its README points at Rae Hub for hosting and reminders.
@@ -322,12 +327,14 @@ Japanese comes from Atlas Academy's JP data; English content arrives on the Engl
 about two years later, so Japan-only servants, skills and Noble Phantasms need English from
 elsewhere. Decide and build after the FGO module works.
 
-- [ ] Japanese text from the Atlas JP export instead of scraping appmedia.jp.
+- [x] Japanese text from the Atlas JP export instead of scraping appmedia.jp (the sync, Phase 1).
 - [ ] English, in order of priority, recorded per text (an `en_source` column):
       `official` (Atlas NA, once released there) > `manual` (my own override) > `community`
       (Atlas's community name mappings, `lang=en`; confirm the export names in their docs) >
       `machine` (see below). Each sync replaces `community`/`machine` with `official` when NA
-      catches up.
+      catches up. Partly done: names have `name_en_source` with `official` and `community`, and a
+      sync takes `official` when NA has it; left: `manual` and `machine`, and a source for effect
+      text (`detail_en` is official only, so Japan-only text shows in Japanese).
 - [ ] Machine translation of effect text, done once at import and stored: an LLM (Claude) given a
       glossary and examples built from the official JP–NA pairs already released, so wording
       matches the game's. DeepL with a glossary is the alternative.

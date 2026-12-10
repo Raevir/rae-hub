@@ -22,7 +22,7 @@ package.json               the hub's dependencies and scripts, and the workspace
 packages/module-contract/  the agreement between hub and modules (types, manifest, version)
 modules/                   the modules' code: one folder per module (npm workspaces)
   calendar/                the calendar (submodule: calendar-app)
-  fgo/                     FGO servants and progress (submodule: fgo-analytics, branch module)
+  fgo/                     FGO servants and progress (submodule: fgo-analytics)
   example/                 a minimal module: the template for the others
 ```
 
@@ -105,6 +105,11 @@ Then:
 
 The hub's repository records which commit of each module it uses. Updating a module:
 `git submodule update --remote modules/<name>`, check, then commit the hub.
+
+Working on a module from here: git leaves a submodule on a commit, not a branch, so first
+`git switch main` in `modules/<name>`. Commit and push there (to the module's repository), then
+commit the hub, which records the new commit (`modules/<name>` shows as changed). Push the
+module first: the hub's deploy fetches that commit.
 
 The module's repository needs a package entry for the hub (its `package.json` with `name`,
 `exports` for `./manifest` and `.`, and the peer dependencies), next to its own app. An app can be
@@ -239,7 +244,8 @@ service worker (`src/sw.ts`) for the hub and every module. The service worker:
 - shows **push notifications** (the calendar's reminders), also while the app is closed or the
   phone is locked. Modules never register a service worker of their own: they subscribe through
   `navigator.serviceWorker.ready`, which is the hub's. The calendar's **More → Reminders** switch
-  does exactly that inside the hub.
+  does exactly that inside the hub. Tapping a notification opens its address (a reminder:
+  `/m/calendar`); if the hub is open already, it's brought to the front and goes there.
 
 The desktop app doesn't register it (it has native notifications).
 
@@ -259,16 +265,19 @@ arrives twice.
 
 ## Next steps
 
-Notes and the detailed plan for the calendar module are in [TODO.md](TODO.md).
+Notes and the detailed plans for the calendar and FGO modules are in [TODO.md](TODO.md).
 
 - [x] A GitLab repository (`gitlab.com/Reavir/rae-hub`).
 - [ ] Windows desktop app (Tauri), with the calendar's desktop features for the whole hub: code
       done; the first build needs the C++ Build Tools installed.
-- [ ] The calendar as the first real module: a module entry in calendar-app, using the hub's
+- [x] The calendar as the first real module: a module entry in calendar-app, using the hub's
       services instead of its own frame, toasts and sign-in.
+- [x] FGO as the second module (fgo-analytics, rebuilt): servants, progress, effective against,
+      bond CEs; game data from Atlas Academy.
 - [x] One sign-in in the hub, handed to modules (`account` in `ModuleProps`).
 - [x] Installable app: manifest, icons and service worker (push notifications for all modules);
       in use on the iPhone, replacing the calendar's own Home Screen app.
 - [x] Hosting on Cloudflare: set up in the repository (`wrangler.jsonc`, `public/_headers`,
       `npm run deploy`); connect it in the Cloudflare dashboard ("Hosting (Cloudflare)" above).
-- [ ] A shared UI package (`packages/ui`) once two modules need the same components.
+- [ ] A shared UI package (`packages/ui`) once two modules need the same components. Starting to
+      apply: FGO has a copy of the calendar's bottom sheet (`src/ui/BottomSheet.tsx`).

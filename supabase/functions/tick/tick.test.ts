@@ -99,7 +99,7 @@ describe("reminderMessages", () => {
       body: "Due in 6 h · today 19:00 · GI",
       tag: "reminder-1",
       topic: "reminder-1",
-      url: "/",
+      url: "/m/calendar", // the calendar, not the hub's start screen
       ttlSeconds: 6 * 3600,
     }]);
   });

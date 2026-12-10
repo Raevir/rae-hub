@@ -133,17 +133,24 @@ self.addEventListener("push", event => {
   }));
 });
 
+/** The message telling an open hub to go to a notification's address (main.tsx listens). */
+const OPEN_MESSAGE = "hub:open";
+
+// A tap opens the notification's address (e.g. /m/calendar for a reminder). If the hub is open
+// already, it's brought to the front and told to go there (main.tsx), so it keeps its state instead
+// of loading again.
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-  const url = new URL((event.notification.data as { url?: string } | null)?.url ?? "/", self.location.origin).href;
+  const url = new URL((event.notification.data as { url?: string } | null)?.url ?? "/", self.location.origin);
 
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const open = windows.find(w => new URL(w.url).origin === self.location.origin);
     if (open) {
       await open.focus();
+      open.postMessage({ type: OPEN_MESSAGE, path: url.pathname + url.search });
       return;
     }
-    await self.clients.openWindow(url);
+    await self.clients.openWindow(url.href);
   })());
 });

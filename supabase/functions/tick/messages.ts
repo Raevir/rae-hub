@@ -13,6 +13,9 @@ import {
 } from "../_shared/notificationText.ts";
 import { SuccessorPlan } from "./recurrences.ts";
 
+/** Where tapping a task's notification goes: the calendar in the hub (its tasks view). */
+export const CALENDAR_URL = "/m/calendar";
+
 /** One notification for all of a user's devices. */
 export interface PushMessage {
   userId: string;
@@ -55,7 +58,7 @@ export function successorMessage(plan: SuccessorPlan, newTaskId: number, now: Da
       plan.genreName,
     ),
     tag: `task-created-${newTaskId}`,
-    url: "/",
+    url: CALENDAR_URL,
     ttlSeconds: 60 * 60,
   };
 }
@@ -85,7 +88,7 @@ export function reminderMessages(rows: ReminderRow[], now: Date): PushMessage[] 
           body: joinParts(dueLine(due, now, timeZone), task.genre_name),
           tag: `reminder-${task.task_id}`,
           topic: `reminder-${task.task_id}`,
-          url: "/",
+          url: CALENDAR_URL,
           ttlSeconds: secondsUntil(due, now),
         });
       }
@@ -99,7 +102,7 @@ export function reminderMessages(rows: ReminderRow[], now: Date): PushMessage[] 
       title: `${urgencyDot(first, now)} ${countTasks(tasks.length)} due soon`,
       body: listBody(tasks.map(t => listLine(t.title, new Date(t.due_datetime), now, timeZone))),
       tag: "reminders",
-      url: "/",
+      url: CALENDAR_URL,
       ttlSeconds: secondsUntil(first, now),
     });
   }

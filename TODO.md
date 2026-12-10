@@ -231,9 +231,15 @@ Supabase project instead of SQLite and Express, and a layout that works on phone
 
 ### Phase 2: servants
 
-- [ ] The servant list: grid of portraits on desktop, a compact card list on phones; search (JP
-      and EN names), class, rarity and trait filters (a panel on desktop, a bottom sheet on phones);
-      sort; more loaded on scroll.
+- [x] The servant list (`src/servants/`): every servant as a face icon, like the game's list, on
+      phones and desktop (class in a corner, frame in the rarity's colour, my level on the ones I
+      own, the rest dimmed once I own some). The whole catalog loads at once (~475 rows, ~50 KB;
+      faces ~5 KB each, ~2.3 MB in all, loaded lazily and kept by the service worker), and search
+      (EN/JP name, number), class, rarity and owned filters and sort run in the browser. Filters in
+      a bar on desktop, a bottom sheet on phones; remembered on the device (`fgo:servant-list`).
+- [ ] Trait filter (all / any of the chosen traits): a database function, as planned. The
+      servant-trait rows (~7,700) are past Supabase's 1,000 rows a request.
+- [ ] Check the list in `npm run dev` on phone and desktop sizes.
 - [ ] A servant's page or sheet: skills, append skills, NP, traits; editing my progress (level,
       bond, skill levels, NP level) inline.
 - [ ] JP/EN switch (F1, as before), with furigana from the hand-made dictionary for now.

@@ -1,19 +1,5 @@
 # TODO
 
-## Notes
-
-- **The desktop app (`src-tauri/`) has never been built.** It's the calendar's desktop app made
-  for the whole hub, but this machine has no C++ Build Tools, which Rust needs on Windows. Test it
-  on another machine:
-  1. Install the Rust toolchain (https://rustup.rs) and *Build Tools for Visual Studio 2022* with
-     **Desktop development with C++**
-     (`winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`).
-  2. In PowerShell or the VS Code terminal (not Git Bash, where `link` is a different program):
-     `npm install`, then `npm run tauri dev`.
-  3. Check: tray icon and its menu (Open, Quit), closing hides to the tray, Ctrl+1/2/3 autostart,
-     a native notification from the example module, a log file in `%LOCALAPPDATA%/local.rae.hub/logs`.
-  4. Then tick "Windows desktop app" in README.md's next steps.
-
 ## Plan: the calendar as the first module
 
 **Goal:** calendar-app becomes a module of the hub. Its repository is placed in `modules/calendar`
@@ -139,9 +125,10 @@ then commit the updated submodule in the hub.
 - [x] Notification taps open the calendar: the server job sends `url: "/m/calendar"`
       (`CALENDAR_URL`, `supabase/functions/tick/messages.ts`); the service worker, when the hub is
       open already, brings it to the front and tells it to go there (`hub:open` message, main.tsx).
-- [ ] Deploy the server job for it: `npx supabase functions deploy tick --use-api --no-verify-jwt`
-      (the service worker part goes out with the hub's deploy). Then tap a reminder on the iPhone,
-      with the app closed and with it open on another screen.
+- [x] Deployed the server job for it (`tick` version 7, 2026-12-10); the service worker part went
+      out with the hub's deploy.
+- [x] Tap a reminder on the iPhone, with the app closed and with it open on another screen: both
+      should land on the calendar.
 - [x] calendar-app's repository no longer deploys itself: `wrangler.jsonc`, `public/_headers`, the
       `deploy` script, `wrangler` (and its 114 locked packages) and the Cloudflare badges removed;
       its README points at Rae Hub for hosting and reminders.

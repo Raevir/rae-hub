@@ -192,8 +192,10 @@ Supabase project instead of SQLite and Express, and a layout that works on phone
   effect flags), `fgo_traits` (Atlas id and key, display names), `fgo_servant_traits`.
 - Progress: `fgo_owned_servants` (user, servant, level, ascension, bond level and points, NP
   level), `fgo_owned_skills` (user, servant, kind, num, level).
-- The trait filter (all / any of the chosen traits) as a database function; the 20% bond CE check
-  (`BOND_20_CONDITIONS`: traits and classes) in the browser, with trait ids instead of names.
+- The trait filter (all / any of the chosen traits) and the 20% bond CE check
+  (`BOND_20_CONDITIONS`: traits and classes) in the browser, with trait ids instead of names. (First
+  planned as a database function; the browser reads the ~7,700 servant-trait rows once instead, in
+  parallel pages: no migration, and the trait matrix and the bond CE check need them there anyway.)
 
 ### Sync script (Atlas → Supabase)
 
@@ -237,18 +239,82 @@ Supabase project instead of SQLite and Express, and a layout that works on phone
       faces ~5 KB each, ~2.3 MB in all, loaded lazily and kept by the service worker), and search
       (EN/JP name, number), class, rarity and owned filters and sort run in the browser. Filters in
       a bar on desktop, a bottom sheet on phones; remembered on the device (`fgo:servant-list`).
-- [ ] Trait filter (all / any of the chosen traits): a database function, as planned. The
-      servant-trait rows (~7,700) are past Supabase's 1,000 rows a request.
-- [ ] Check the list in `npm run dev` on phone and desktop sizes.
-- [ ] A servant's page or sheet: skills, append skills, NP, traits; editing my progress (level,
-      bond, skill levels, NP level) inline.
-- [ ] JP/EN switch (F1, as before), with furigana from the hand-made dictionary for now.
+- [x] Trait filter (all / any of the chosen traits; `src/api/traits.ts`, `TraitPicker.tsx`): the
+      106 traits and ~7,700 servant-trait rows read once, in parallel pages of 1,000, the first time
+      the filter is used. A dialog on desktop (chosen traits shown, each removable, in the bar), a
+      section of the Filters sheet on phones; remembered with the other filters.
+- [x] Checked in `npm run dev` (Playwright, signed in, 1280x800 and 390x844): 475 tiles, search,
+      class and rarity filters, filter sheet on phones, no sideways scroll, no console errors.
+- [x] A servant's sheet (`src/servants/ServantSheet.tsx`, at `/m/fgo/servant/<number>`, so Back
+      closes it): a dialog with the portrait on desktop, a bottom sheet on phones. My progress
+      first (Add to my servants; level, ascension, NP level, bond, skill and append levels with
+      steppers, saved 0.6 s after the last change and on closing; Remove with Undo), then skills
+      (the rank-up in use, earlier versions named), Noble Phantasm, append and passive skills,
+      traits. Text in English where there is some, Japanese otherwise.
+- [x] Checked the sheet the same way: add a servant, change level / skill / append, close (grid
+      badge updates), reload (saved), Remove and Undo, Back closes it, its address reopens it,
+      a JP-only servant's Japanese text.
+- [x] Bond points in the sheet (`bond.ts`): "Next" as the game shows it, typed; the total points
+      under the bond level. A new bond level starts with all its points to go.
+- [x] JP/EN switch (`src/i18n/`): F1 while FGO is open, and an EN/JP button (the bar on desktop,
+      the Filters sheet on phones); remembered (`fgo:lang`). Japanese with furigana from the
+      hand-made dictionary, loaded the first time Japanese is shown; the meaning on hover. Readings
+      split by word part (輝ける: かがやけ|る) are lined up with the kana in the term. Fixed one entry
+      (宝具威 → 宝具威力).
+- [x] Checked the same way: Dragon + Saberface (all: 18, any: 70), remembered after a reload; JP
+      sheet with furigana, F1 back to English; bond 5 with Next 100,000 saved (210,000 points);
+      the phone's Filters sheet with traits. No console errors; servant #2 removed again after.
 
 ### Phase 3: analysis
 
-- [ ] Traits page (the trait matrix of today's app), with Atlas traits.
-- [ ] The 20% bond CE check.
-- [ ] Check on phone and desktop sizes; then list FGO in production (`src/modules.ts`).
+Decided: no trait matrix (hundreds of traits). The old Traits page was a table of hand-made traits,
+replaced by Atlas's. What it was for: "my servants that are Dragon" (the list's Owned + trait
+filter does it) and "the enemy is Divine: who has a special attack against it" (below).
+
+- [x] Bond 16 (the game's cap since its latest update): migration `20261210120000_fgo_bond_ces.sql`.
+- [x] The bond CE check (`src/bond/`, tab "Bond CEs" at `/m/fgo/bond`): my bond CEs, kept per user
+      (`fgo_bond_ces`), added by CE number from Atlas Academy (name, icon, and the conditions when
+      Atlas lists them; it can't express "and" ones), changed or deleted (Undo). Conditions are
+      groups of traits, all of or any of each, every group needed: class, alignment, attribute and
+      gender are traits too (Those from Chaldea: all of Chaotic, and any of the seven knight
+      classes). "Add the old app's seven" fills an empty list (matched to Atlas by effect text).
+      Table of my servants × CEs (fits, Σ), sortable by servant, bond, a CE or Σ; switches hide
+      bond 16 and bond 10-15 with no points to go (waiting for a material); a servant opens its
+      sheet (`/m/fgo/bond/servant/<number>`).
+- [x] Applied, and checked in the browser (three temporary owned servants, removed after): the
+      old app's seven added; hidden by default: bond 16 and bond 12 with no points to go; Altria
+      fits Checking Reports, Needle of Sincerity, Blessed Bride; add by number (Atlas lookup),
+      delete, Undo; the sheet from a row; phone layout.
+- [x] "Effective against" (migration `20261210140000_fgo_effects.sql`, `fgo_servant_effects`):
+      read by the sync from Atlas's structured data, not the text. Noble Phantasms' special
+      attacks (`damageNpIndividual` / `…StateIndividualFix`: `Target`; `…IndividualSum`:
+      `TargetList`; `…AndOrCheckIndividuality`: `AndCheckIndividualityList`), and buffs against
+      traits (`ckOpIndv`): damage up (`upDamage`, `upDamageIndividuality(Activeonly)`), attack up
+      (`upAtk`: the append skills' Anti-<class>), critical damage up, defence up; from NPs, skills
+      (rank-ups too), passives, append skills and the bond CE; whether allies get it too. Also
+      protection: immune (`avoidState`), resistance up (`upTolerance`), resists buff removal
+      (`upToleranceSubstate`), and lowering the enemy's resistance (`downTolerance`, only when put
+      on enemies), instant death chance (`upGrantInstantdeath`). States work both ways: Buff Charm
+      lists who deals more to charmed enemies and who isn't charmed. A list filter ("any of"),
+      narrowed by kind if wanted (chips in two rows, Deal more / Protect, each with how many
+      servants it would match for the chosen traits), and a section in the sheet, per trait. Dry
+      run: 1,750 effects for 475 servants, 114 targets.
+- [x] Each servant's own bond CE (`fgo_ces`, `fgo_servants.bond_ce_id`, Atlas `bondEquip`): name,
+      effect (NA's English where released), icon (`ces/<id>.webp`) in the sheet; its effects count
+      in "Effective against".
+- [x] Applied `20261210140000_fgo_effects.sql`; `npm run sync all`: 475 servants, 1,750 effects,
+      475 bond CEs (icons uploaded, none failed), 155 traits. Checked in the browser: 114 targets;
+      Buff Charm 16 servants (special attack 4, damage up 4, critical 2, lowers resistance 2,
+      immune 6, resistance up 4; immune or resistance up: 10); Dragon 13 (special attack 5);
+      Siegfried's and Beni-Enma's sheets (effects per trait, bond CE with its text, Atlas's
+      "[servantName …]" filled in); phone: Burn + immune 11, "Effective against" above the traits.
+- [x] Checked everything again on phone and desktop sizes (list, sheet, traits, JP/furigana,
+      bond points, bond CEs, Effective against); FGO listed in production (`src/modules.ts`), and
+      checked in a production build (`vite build` + `vite preview`): on the start screen and in the
+      navigation, its own chunk loaded when opened (the furigana dictionary in another).
+- [ ] Deploy: commit and push fgo-analytics first (the hub's submodule must point at a pushed
+      commit), then the hub (`modules/fgo`, `src/modules.ts`, the two migrations, already applied
+      on Supabase). Then on the iPhone: FGO on the Home Screen app's start screen.
 
 ## Later (TBD): FGO translations
 

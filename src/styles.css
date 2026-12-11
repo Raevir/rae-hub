@@ -1,8 +1,10 @@
-/* Tailwind only makes styles for the classes it finds: in the hub's src/ and each module's src/.
+/* Tailwind only makes styles for the classes it finds: in the hub's src/, each module's src/ and
+   the shared packages' src/ (packages/ui).
    Not the whole project, so modules' build output, server code and the desktop app's (very large)
    Rust build folder are never scanned. */
 @import "tailwindcss" source("../src");
 @source "../modules/*/src/**/*.{ts,tsx}";
+@source "../packages/*/src/**/*.{ts,tsx}";
 
 /* Phones: the hub runs full screen from the Home Screen, under the status bar and above the home
    indicator; these hold how much room those take (0 on desktop). */

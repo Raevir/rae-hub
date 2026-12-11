@@ -20,6 +20,8 @@ supabase/                  the backend: database migrations and server functions
 scripts/                   deploy and set-up scripts
 package.json               the hub's dependencies and scripts, and the workspaces below
 packages/module-contract/  the agreement between hub and modules (types, manifest, version)
+packages/ui/               components the modules share (@reavir/ui): bottom sheet, edit button,
+                           scroll lock; one copy, imported by each (modules run inside the hub)
 modules/                   the modules' code: one folder per module (npm workspaces)
   calendar/                the calendar (submodule: calendar-app)
   fgo/                     FGO servants and progress (submodule: fgo-analytics)
@@ -256,28 +258,3 @@ Notifications only work in the app opened from the Home Screen, not in a Safari 
 **Switching from the calendar's own Home Screen app:** the two are different addresses, so they
 have separate sign-ins and separate notification subscriptions; while both are on, each reminder
 arrives twice.
-
-1. Install the hub as above and turn its reminders on.
-2. Wait for a reminder to arrive in the hub's app.
-3. Open the old Calendar app → **More → Reminders** → turn it **off** (this removes its
-   subscription), then delete it from the Home Screen.
-4. Retire the calendar's own Cloudflare app (TODO.md, Phase 5).
-
-## Next steps
-
-Notes and the detailed plans for the calendar and FGO modules are in [TODO.md](TODO.md).
-
-- [x] A GitLab repository (`gitlab.com/Reavir/rae-hub`).
-- [ ] Windows desktop app (Tauri), with the calendar's desktop features for the whole hub: code
-      done; the first build needs the C++ Build Tools installed.
-- [x] The calendar as the first real module: a module entry in calendar-app, using the hub's
-      services instead of its own frame, toasts and sign-in.
-- [x] FGO as the second module (fgo-analytics, rebuilt): servants, progress, effective against,
-      bond CEs; game data from Atlas Academy.
-- [x] One sign-in in the hub, handed to modules (`account` in `ModuleProps`).
-- [x] Installable app: manifest, icons and service worker (push notifications for all modules);
-      in use on the iPhone, replacing the calendar's own Home Screen app.
-- [x] Hosting on Cloudflare: set up in the repository (`wrangler.jsonc`, `public/_headers`,
-      `npm run deploy`); connect it in the Cloudflare dashboard ("Hosting (Cloudflare)" above).
-- [ ] A shared UI package (`packages/ui`) once two modules need the same components. Starting to
-      apply: FGO has a copy of the calendar's bottom sheet (`src/ui/BottomSheet.tsx`).

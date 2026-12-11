@@ -263,6 +263,45 @@ Decided: no trait matrix (hundreds of traits). The old Traits page was a table o
 replaced by Atlas's. What it was for: "my servants that are Dragon" (the list's Owned + trait
 filter does it) and "the enemy is Divine: who has a special attack against it" (below).
 
+- [x] Skill values (migration `20261211100000_fgo_skill_values.sql`, `fgo_skills.effect_values`):
+      read by the sync from Atlas's structured functions (`skillValues` in `scripts/atlas.mjs`), at
+      the highest level (level 10; a passive's only one). Each value's unit by function or buff type
+      (per mille, per hundred for NP, plain for stars/HP/flat damage, none for Invincible or trait
+      ids), checked against the old app's appmedia descriptions (90% of their numbers found, the
+      rest explained: newer JP crit-rate buffs on star skills, cut-short passive texts). Triggers
+      (NP on each Buster attack, delayed effects, counters) show what the skill they run does, so
+      the sync fetches those skills too, every level and overcharge, a few levels deep (cached);
+      pick-an-ally skills (Princess Order, Thirty Birds: `script.condBranchSkillInfo`) show each
+      pick's values under its own heading. Atlas's `{{1:Value:m}}` placeholders in effect text
+      (skills, NPs, bond CEs) filled in with the numbers at sync time.
+- [x] Noble Phantasm values (migration `20261211120000_fgo_np_values_text_edits.sql`,
+      `fgo_noble_phantasms.effect_values`, `npValues`): from NP level 1 at 100% overcharge to what
+      they reach, as appmedia writes ranges ("400%~600%", by NP level or by overcharge, each value
+      on its own); a special attack's multiplier is an effect of its own, against its trait.
+- [x] In the sheet, under each skill and Noble Phantasm: every value, one effect a line (target
+      with an icon and colour by side: self, one ally, party, one enemy, all enemies; the column as
+      wide as the list's longest); always shown, while editing too, so nothing is lost to the
+      text's wording. And the numbers put into the official text where its parts (split at ＋ ＆
+      + &) line up with the effects, appmedia-style ("(3ターン/30%)"): 85% of skills, about 60% of
+      NPs; the crit-rate buff the text doesn't mention set apart first; a hand-written placement
+      for others in `src/data/skillTextPlacement.json` (one example: Summer Mordred's Cigarette
+      Lion). Rank-ups: "Rank-up 1/2" badges, the earlier versions under the name.
+- [x] Noble Phantasms that aren't upgrades all shown (`npEntries`): Mélusine, Ptolemaios, Space
+      Ishtar's three cards, Emiya's Arts/Buster, Barghest's and Jade Rabbit's area/single target…
+      (by card and target; a quest-unlocked version is an upgrade, "Upgrade n", Mash's without the
+      count); AoE / Single target / Support shown; a card tile where skills have their icon.
+- [x] My corrections to skill and Noble Phantasm names and texts (`fgo_text_edits`, per user, never
+      touched by a sync): a pencil on each opens a form in place with the text as the sheet shows
+      it, numbers and all, Atlas's original under each field and Atlas's with numbers once changed;
+      a corrected text is shown as written; "Atlas's text" takes a correction back.
+- [x] Applied both migrations; `npm run sync all`: 2,106 of 2,124 skills and 701 of 703 Noble
+      Phantasms with values, no unknown effects, no placeholders left (the rest: "効果なし" skills,
+      Van Gogh's Curse of the Sunflower, the two "???" NPs). Checked in the browser: Altria,
+      Emiya, Mélusine, Space Ishtar, Mash, Barghest, Elisabeth, Passionlip; editing saved and taken
+      back (no corrections left).
+- [ ] Maybe: an overcharge range for effects whose count, not amount, grows with it (Castoria's
+      Anti-Enforcement DEF "(1回・3ターン)<オーバーチャージで回数アップ>").
+
 - [x] Bond 16 (the game's cap since its latest update): migration `20261210120000_fgo_bond_ces.sql`.
 - [x] The bond CE check (`src/bond/`, tab "Bond CEs" at `/m/fgo/bond`): my bond CEs, kept per user
       (`fgo_bond_ces`), added by CE number from Atlas Academy (name, icon, and the conditions when
@@ -305,8 +344,8 @@ filter does it) and "the enemy is Divine: who has a special attack against it" (
       checked in a production build (`vite build` + `vite preview`): on the start screen and in the
       navigation, its own chunk loaded when opened (the furigana dictionary in another).
 - [ ] Deploy: commit and push fgo-analytics first (the hub's submodule must point at a pushed
-      commit), then the hub (`modules/fgo`, `src/modules.ts`, the two migrations, already applied
-      on Supabase). Then on the iPhone: FGO on the Home Screen app's start screen.
+      commit), then the hub (`modules/fgo`, `src/modules.ts`, the four FGO Phase 3 migrations, all
+      already applied on Supabase). Then on the iPhone: FGO on the Home Screen app's start screen.
 
 ## Later (TBD): FGO translations
 
@@ -320,13 +359,17 @@ elsewhere. Decide and build after the FGO module works.
       (Atlas's community name mappings, `lang=en`; confirm the export names in their docs) >
       `machine` (see below). Each sync replaces `community`/`machine` with `official` when NA
       catches up. Partly done: names have `name_en_source` with `official` and `community`, and a
-      sync takes `official` when NA has it; left: `manual` and `machine`, and a source for effect
-      text (`detail_en` is official only, so Japan-only text shows in Japanese).
+      sync takes `official` when NA has it; `manual` exists as my corrections (`fgo_text_edits`,
+      names and texts of skills and NPs, per user), kept apart rather than as an `en_source`; left:
+      `machine`, and a source for effect text (`detail_en` is official only, so Japan-only text
+      shows in Japanese; it can be written in by hand now). Buff names Atlas has no English for
+      show in Japanese in the values (白馬の王子).
 - [ ] Machine translation of effect text, done once at import and stored: an LLM (Claude) given a
       glossary and examples built from the official JP–NA pairs already released, so wording
       matches the game's. DeepL with a glossary is the alternative.
 - [ ] Maybe later: build effect text from Atlas's structured functions and buffs (exact values for
-      every level, no translation), one template per buff type actually used.
+      every level, no translation), one template per buff type actually used. A start: the values
+      are read from them now (Phase 3), with English labels from Atlas's buff names.
 - [ ] Furigana generated at sync time (kuromoji / Sudachi for readings, JMdict for meanings), with
       the hand-made dictionary (744 entries, about 57% of the kanji used) kept as overrides for game
       terms; stored with the data instead of parsed on every render.

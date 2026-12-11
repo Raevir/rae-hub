@@ -5,6 +5,9 @@ One place for my apps. Each app keeps its own GitLab repository, but is built on
 the hub, which draws it inside one frame and gives it shared services (toasts, navigation, badges).
 No iframes, no separate sites.
 
+Open work and past decisions: [TODO.md](TODO.md). Notes for working on it with Claude:
+[CLAUDE.md](CLAUDE.md).
+
 ## Structure
 
 ```
@@ -20,8 +23,8 @@ supabase/                  the backend: database migrations and server functions
 scripts/                   deploy and set-up scripts
 package.json               the hub's dependencies and scripts, and the workspaces below
 packages/module-contract/  the agreement between hub and modules (types, manifest, version)
-packages/ui/               components the modules share (@reavir/ui): bottom sheet, edit button,
-                           scroll lock; one copy, imported by each (modules run inside the hub)
+packages/ui/               what the modules share (@reavir/ui): bottom sheet, edit button, scroll
+                           lock, the loading line; one copy, imported by each
 modules/                   the modules' code: one folder per module (npm workspaces)
   calendar/                the calendar (submodule: calendar-app)
   fgo/                     FGO servants and progress (submodule: fgo-analytics)
@@ -75,8 +78,10 @@ A package with two entry points (see `modules/example`):
 
 **One sign-in for the whole hub.** The hub shows its sign-in screen until there is a session, and
 has the only Supabase client (`src/lib/supabase.ts`). Modules get it through `account`
-(`account.supabase`, `account.user`, `account.signOut()`, `account.watchRequests()` for a loading
-indicator) and never make a client of their own: two in one page would both manage the session.
+(`account.supabase`, `account.user`, `account.signOut()`, `account.watchRequests()`) and never make
+a client of their own: two in one page would both manage the session. The hub counts every request
+through it and shows a loading line along the top (`ActivityBar` in `@reavir/ui`); a module adds
+its other waits (a fetch to another site) with `track()` from the same package.
 Sign out is in the hub's navigation; it empties the image cache and reloads, so nothing of one
 account stays in memory for the next.
 
@@ -86,7 +91,12 @@ A module draws only its content. It doesn't bring:
 - its own header, bottom bar, toasts, sign-in screen or Supabase client;
 - listeners on the whole document (keyboard shortcuts) unless it removes them when closed;
 - its own `react`, `react-dom` or `@reavir/module-contract`: they are `peerDependencies`, so
-  there's one copy, the hub's.
+  there's one copy, the hub's;
+- its own copy of something another module has: shared pieces go into `@reavir/ui` (the hub's
+  `packages/ui`), see CLAUDE.md.
+
+Modules run only inside the hub's folder (as `modules/<name>`): they import the hub's packages, so a
+separate clone of a module's repository doesn't build on its own.
 
 ## Pulling a module in from its repository
 
@@ -114,8 +124,8 @@ commit the hub, which records the new commit (`modules/<name>` shows as changed)
 module first: the hub's deploy fetches that commit.
 
 The module's repository needs a package entry for the hub (its `package.json` with `name`,
-`exports` for `./manifest` and `.`, and the peer dependencies), next to its own app. An app can be
-both: a standalone app, and a module whose screen the hub imports.
+`exports` for `./manifest` and `.`, and the peer dependencies). It can still have an app of its
+own besides, for testing it in isolation (the calendar does), run from `modules/<name>`.
 
 ## Hosting (Cloudflare)
 
@@ -134,9 +144,8 @@ Set-up (once), in the Cloudflare dashboard:
    (`.env.example` lists them). They must be *build* variables: the hub is static, there are no
    runtime variables. After changing them, start a new build.
 4. The hub is at `https://rae-hub.<your subdomain>.workers.dev`.
-5. In Supabase, **Authentication → URL Configuration**: add that address to the **Redirect URLs**.
-   Keep the calendar's address as the **Site URL** until the calendar's own app is retired (see
-   TODO.md, Phase 5), then switch the Site URL to the hub.
+5. In Supabase, **Authentication → URL Configuration**: set the hub's address as the **Site URL**
+   and add it to the **Redirect URLs**.
 
 **The calendar submodule in Cloudflare's build.** The build needs `modules/calendar`, which comes
 from the calendar-app repository. In the first build's log, check that it cloned the submodule: if
@@ -231,10 +240,12 @@ calendar-app: same project, same functions, same schedule, same migration histor
 | Server job (`supabase/functions/tick/`) | `npx supabase functions deploy tick --use-api --no-verify-jwt` |
 | Update notification (`supabase/functions/announce-update/`) | `npx supabase functions deploy announce-update --use-api --no-verify-jwt` |
 | Shared rules (`supabase/functions/_shared/`) | Deploy `tick`, and copy the changed file to `modules/calendar/src/shared/` (commit it there too). `npm test` fails while a copy differs. |
-
 | FGO game data (a new servant in the game) | `npm run sync` in `modules/fgo` (its README) |
 
 The server functions' tests run with the hub's (`npm test`).
+
+Database changes stay compatible with the module code the hub is built with: add first (a new
+column with a default, a new table), and remove only once no deployed code uses it.
 
 ## Home Screen app (phones)
 
@@ -254,7 +265,3 @@ The desktop app doesn't register it (it has native notifications).
 **Installing on an iPhone** (iOS 16.4+): open the hub's address in Safari → **Share → Add to
 Home Screen** → open it from the Home Screen → sign in → **Calendar → More → Reminders → Allow**.
 Notifications only work in the app opened from the Home Screen, not in a Safari tab.
-
-**Switching from the calendar's own Home Screen app:** the two are different addresses, so they
-have separate sign-ins and separate notification subscriptions; while both are on, each reminder
-arrives twice.

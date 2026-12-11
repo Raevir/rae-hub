@@ -22,7 +22,10 @@ button, bottom sheet, dialog, stepper or select; a hook; a helper), move it into
 package under `packages/` and have both import it, instead of copying it:
 
 - Shared React components and hooks: `packages/ui` (`@reavir/ui`): `BottomSheet`, `EditButton`,
-  `useScrollLock` / `lockScroll` so far; add to it and export from `src/index.ts`.
+  `useScrollLock` / `lockScroll`, and the loading line: `ActivityBar` with its count (`track`,
+  `trackedFetch`, `useAnyActivity`, `useShownWhile`). The hub counts every request through its
+  Supabase client and draws the line, so a module only needs `track()` for its other waits (e.g. a
+  fetch to another site). Add to the package and export from `src/index.ts`.
 - A new kind of shared code gets its own package, made the same way (`package.json` with
   `exports` pointing at `src/`, React as a peer dependency, a `tsconfig.json` extending the base).
 - Keep the hub's look: Tailwind classes only. The hub's Tailwind scans `packages/*/src`

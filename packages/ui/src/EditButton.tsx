@@ -4,6 +4,8 @@
 // - "square": the calendar task card's bordered square with a pen-in-a-box, for a header; with
 //   `pressed` it's an on/off switch (an edit mode), lit while on.
 
+import { square } from "./squareButton";
+
 interface EditButtonProps {
   onClick: () => void;
   /** What it edits, e.g. "Edit this servant"; its tooltip and accessible name. */
@@ -23,8 +25,7 @@ export function EditButton({ onClick, label = "Edit", look = "plain", pressed, c
         title={label}
         aria-label={label}
         aria-pressed={pressed}
-        className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors
-          ${pressed ? "border-sky-300/70 bg-sky-400/25 text-sky-100 hover:bg-sky-400/35" : "border-white/20 bg-black/50 text-gray-200 hover:border-white/60 hover:bg-black/70"} ${className}`}
+        className={`h-9 w-9 ${square(pressed)} ${className}`}
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden>
           <path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />

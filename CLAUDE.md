@@ -56,7 +56,8 @@ package under `packages/` and have both import it, instead of copying it:
   `CustomSelect` (the filter dropdowns, one or several choices, with search), `PullDownPanel`
   (desktop: the strip at the top whose chevron or F2 pulls down a module's controls and filters;
   phones put the same controls in a `BottomSheet`), `Switch` (an on/off setting: use it instead of
-  a checkbox), `usePortal`, `useScrollLock` / `lockScroll`, and the loading line: `ActivityBar` with its count (`track`, `trackedFetch`, `useAnyActivity`,
+  a checkbox), `IconToggle` (the same on/off as an icon in a square, for a toolbar), `CloseButton`
+  (the × of a dialog, with `EditButton`'s square look), `usePortal`, `useScrollLock` / `lockScroll`, and the loading line: `ActivityBar` with its count (`track`, `trackedFetch`, `useAnyActivity`,
   `useShownWhile`). The hub counts every request through its
   Supabase client and draws the line, so a module only needs `track()` for its other waits (e.g. a
   fetch to another site). Add to the package and export from `src/index.ts`.

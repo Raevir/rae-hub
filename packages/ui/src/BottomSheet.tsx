@@ -10,6 +10,8 @@ interface BottomSheetProps {
   children: ReactNode;
   /** At the right of the title bar, which stays in place while the content scrolls (e.g. an edit switch). */
   headerAction?: ReactNode;
+  /** Shown in the title bar instead of the title (which still names the sheet), e.g. both names. */
+  heading?: ReactNode;
 }
 
 /** How long sliding in or out takes (ms); matches `duration-200` below. */
@@ -23,7 +25,7 @@ const CLOSE_VELOCITY = 0.5;
  * Closed by dragging its top (the handle and title) down, tapping outside it, or Escape. The page
  * behind doesn't scroll while it's open.
  */
-export function BottomSheet({ title, onClose, children, headerAction }: BottomSheetProps) {
+export function BottomSheet({ title, onClose, children, headerAction, heading }: BottomSheetProps) {
   const [shown, setShown] = useState(false);
   const [closing, setClosing] = useState(false);
   /** How far the sheet is dragged down (px), or null when not being dragged. */
@@ -114,7 +116,7 @@ export function BottomSheet({ title, onClose, children, headerAction }: BottomSh
             <div className="h-1 w-10 rounded-full bg-white/25" />
           </div>
           <div className="flex items-center px-4 pt-1 pb-3">
-            <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h2>
+            <h2 className={`min-w-0 flex-1 text-lg font-semibold ${heading ? "" : "truncate"}`}>{heading ?? title}</h2>
             {/* Not part of the drag: a tap on it is a tap. */}
             {headerAction && <div onPointerDown={e => e.stopPropagation()} className="ml-3 shrink-0">{headerAction}</div>}
             <button onClick={close} className="sr-only">Close</button>

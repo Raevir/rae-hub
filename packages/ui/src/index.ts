@@ -3,9 +3,11 @@
 export { ActivityBar } from "./ActivityBar";
 export { track, trackedFetch, useAnyActivity, useShownWhile } from "./activity";
 export { BottomSheet } from "./BottomSheet";
+export { CloseButton } from "./CloseButton";
 export { CustomSelect, type SelectOption } from "./CustomSelect";
 export { PullDownPanel } from "./PullDownPanel";
 export { Switch } from "./Switch";
 export { usePortal } from "./usePortal";
 export { EditButton } from "./EditButton";
+export { IconToggle } from "./IconToggle";
 export { lockScroll, useScrollLock } from "./scrollLock";

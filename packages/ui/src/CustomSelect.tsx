@@ -65,7 +65,7 @@ export function CustomSelect<T = string>({
 
   const { openPortal, closePortal, PortalComponent, updatePortalPosition, isPortalOpen } = usePortal({
     wrapperRef,
-    className: "absolute z-10 max-h-[min(24rem,var(--portal-room,24rem))] w-full overflow-auto rounded-lg bg-gray-800 py-1 shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-sm",
+    className: "absolute z-10 max-h-[min(24rem,var(--portal-room,24rem))] w-full overflow-auto rounded-lg bg-gray-800 py-1 shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-base",
   });
 
   const shouldMaintainFocusRef = useRef(false);
@@ -169,7 +169,7 @@ export function CustomSelect<T = string>({
   return (
     <div ref={wrapperRef} className={`relative w-full ${className}`}>
       <div
-        className={`relative w-full ${multiple ? "min-h-12" : "h-12"} cursor-default rounded-lg border border-gray-600 bg-gray-800 py-2 pr-10 pl-3 text-left text-gray-100 focus-within:ring-2 focus-within:ring-amber-500 focus:outline-none sm:text-sm`}
+        className={`relative w-full ${multiple ? "min-h-12" : "h-12"} cursor-default rounded-lg border border-gray-600 bg-gray-800 py-2 pr-10 pl-3 text-left text-gray-100 focus-within:ring-2 focus-within:ring-amber-500 focus:outline-none sm:text-base`}
         onClick={(e) => {
           e.stopPropagation();
           openPortal();
@@ -243,13 +243,13 @@ export function CustomSelect<T = string>({
             onFocus={handlePortalInputFocus}
             onBlur={handlePortalInputBlur}
             // 16px on phones: iOS Safari zooms into smaller text fields.
-            className="w-full rounded-md bg-gray-700 px-3 py-2 text-base text-white placeholder-gray-400 ring-1 ring-gray-600 outline-none ring-inset focus:ring-2 focus:ring-amber-500 sm:text-sm"
+            className="w-full rounded-md bg-gray-700 px-3 py-2 text-base text-white placeholder-gray-400 ring-1 ring-gray-600 outline-none ring-inset focus:ring-2 focus:ring-amber-500"
             placeholder="Search..."
             autoComplete="off"
           />
         </div>
         {filteredOptions.length === 0 ? (
-          <div className="px-4 py-3 text-sm text-gray-300">No results</div>
+          <div className="px-4 py-3 text-sm text-gray-300 sm:text-base">No results</div>
         ) : (
           filteredOptions.map((option, index) => {
             const isSelected = Array.isArray(normalizedValue)

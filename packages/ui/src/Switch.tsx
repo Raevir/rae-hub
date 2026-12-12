@@ -26,7 +26,7 @@ export function Switch({ checked, onChange, children, hint, tone = "amber", disa
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`group flex min-h-11 cursor-pointer items-center gap-3 rounded-lg text-left text-sm text-gray-200 disabled:cursor-default disabled:opacity-40 sm:min-h-9 ${className}`}
+      className={`group flex min-h-11 cursor-pointer items-center gap-3 rounded-lg text-left text-sm text-gray-200 disabled:cursor-default disabled:opacity-40 sm:min-h-9 sm:text-base ${className}`}
     >
       <span
         className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors
@@ -37,7 +37,7 @@ export function Switch({ checked, onChange, children, hint, tone = "amber", disa
       </span>
       <span className="min-w-0">
         <span className="block">{children}</span>
-        {hint && <span className="block text-xs text-gray-500">{hint}</span>}
+        {hint && <span className="block text-xs text-gray-500 sm:text-sm">{hint}</span>}
       </span>
     </button>
   );

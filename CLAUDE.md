@@ -15,6 +15,37 @@ Before writing a UI component, hook or helper, look for one that already exists:
 If something fits, use it. If it almost fits, extend it (an optional prop) rather than writing a
 second one.
 
+The same action looks and behaves the same everywhere in the app: editing is always `EditButton`
+(as in both FGO and the calendar), a sheet from below is always `BottomSheet`, and so on. When a
+module draws its own version of something the app already has, replace it with the shared one.
+
+## Phone and desktop
+
+Every screen must look and work well on both an iPhone 14 Pro and a desktop browser. Check both
+before calling UI work done:
+
+- iPhone 14 Pro (393 × 852 CSS px, Safari and the installed home-screen app): nothing overflows
+  sideways; content clears the Dynamic Island and home indicator (`env(safe-area-inset-*)`); tap
+  targets are at least 44 px; inputs use 16 px text or larger so Safari doesn't zoom in; full-height
+  layouts use `dvh`, not `vh`; nothing depends on hover.
+- Desktop: tuned for 1440 × 1080 first, and still good up to 2560 × 1440 (the hub's rail takes
+  256 px of the width). Use the extra width sensibly (not a phone column stretched to full width, nor a
+  narrow column in the middle of a 2560 screen), keep text readable there; hover states, keyboard
+  focus, Esc to close sheets and dialogs.
+- Every width in between too (resize from 393 to 2560, and look at least at 640, 768, 1024, 1280):
+  no text running into its neighbour, nothing spilling out of its box or the screen, no columns
+  too narrow for what's in them. Text in a narrow cell gets `min-w-0` and `truncate` (or wraps on
+  purpose); a component whose layout depends on the room it has, not the screen, uses a container
+  query (`@container`, `@3xl:`) rather than a screen breakpoint.
+
+## No hints in the UI
+
+The app has one user, who knows how everything in it works: no help text under controls, no
+how-to or example placeholders ("e.g. 2052"), no explanatory tooltips or "(?)", no instructions in
+empty states ("Tap + to add…"), no keyboard-shortcut reminders in labels. Plain labels, values,
+counts, statuses and error messages stay; an icon-only button keeps a short name ("Pin") as its
+tooltip and accessible name.
+
 ## Shared code goes into a package, not a copy
 
 When a module needs something another module or the hub already has (a component such as an edit
@@ -22,8 +53,11 @@ button, bottom sheet, dialog, stepper or select; a hook; a helper), move it into
 package under `packages/` and have both import it, instead of copying it:
 
 - Shared React components and hooks: `packages/ui` (`@reavir/ui`): `BottomSheet`, `EditButton`,
-  `useScrollLock` / `lockScroll`, and the loading line: `ActivityBar` with its count (`track`,
-  `trackedFetch`, `useAnyActivity`, `useShownWhile`). The hub counts every request through its
+  `CustomSelect` (the filter dropdowns, one or several choices, with search), `PullDownPanel`
+  (desktop: the strip at the top whose chevron or F2 pulls down a module's controls and filters;
+  phones put the same controls in a `BottomSheet`), `Switch` (an on/off setting: use it instead of
+  a checkbox), `usePortal`, `useScrollLock` / `lockScroll`, and the loading line: `ActivityBar` with its count (`track`, `trackedFetch`, `useAnyActivity`,
+  `useShownWhile`). The hub counts every request through its
   Supabase client and draws the line, so a module only needs `track()` for its other waits (e.g. a
   fetch to another site). Add to the package and export from `src/index.ts`.
 - A new kind of shared code gets its own package, made the same way (`package.json` with
@@ -33,7 +67,7 @@ package under `packages/` and have both import it, instead of copying it:
 - Move it, update every place that used the old copy, delete the copies, and list the module's use
   of the package in its `package.json` (`"@reavir/ui": "*"`); `npm install` in the hub links it.
 - Candidates seen but not moved yet: FGO's `src/ui/Dialog.tsx` and `Stepper.tsx`, the calendar's
-  modals and `CustomSelect`, once another module needs one.
+  modals, once another module needs one.
 
 Modules run only inside the hub's folder (their READMEs say so), so every module may import the
 hub's packages; a separate clone of a module's repository doesn't build on its own. (The calendar's

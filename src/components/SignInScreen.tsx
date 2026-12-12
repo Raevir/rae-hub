@@ -29,7 +29,6 @@ export function SignInScreen() {
         <div className="mb-3 flex flex-col items-center gap-3 text-center">
           <img src="/pwa-512.png" alt="" draggable={false} className="h-16 w-16 rounded-[22.5%] shadow-lg shadow-black/40 select-none" />
           <h1 className="text-2xl font-semibold tracking-tight text-white">Rae Hub</h1>
-          <p className="text-sm text-gray-400">Sign in once for all your modules.</p>
         </div>
 
         <label className="flex flex-col gap-1.5">

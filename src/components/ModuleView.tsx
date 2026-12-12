@@ -36,7 +36,7 @@ export function ModuleView({ module, rest }: { module: HubModule | null; rest: s
   const host = useMemo(() => (module ? servicesFor(module.id) : null), [servicesFor, module]);
 
   if (!module || !host) {
-    return <Notice title="No such module" back>Check the address, or go back to the hub.</Notice>;
+    return <Notice title="No such module" back />;
   }
 
   if (!isCompatible(module)) {

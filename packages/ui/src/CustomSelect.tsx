@@ -1,8 +1,10 @@
 // A dropdown to pick one option, or several (`multiple`): the chosen ones in the field (each with
 // an × to take it out), the options in a list under it with a search box. The calendar's filters
 // and the FGO bond page use it (moved here from the calendar: CLAUDE.md, "Shared code goes into a
-// package"). Options may carry an icon: its address.
-import { useMemo, useState, useRef, useCallback, useEffect, useLayoutEffect, type KeyboardEvent, type ChangeEvent } from "react";
+// package"). Options may carry an icon: its address. On a touch screen a tap opens and closes the list
+// without bringing up the keyboard (its search box only when tapped).
+import { useMemo, useState, useRef, useCallback, useEffect, type KeyboardEvent, type ChangeEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { usePortal } from "./usePortal";
 
 export interface SelectOption<T = string> {
@@ -10,6 +12,8 @@ export interface SelectOption<T = string> {
   name: string;
   /** The icon's address (an image). */
   icon?: string;
+  /** Shown instead of the name, e.g. as a chip in its color; the search still goes by the name. */
+  content?: ReactNode;
 }
 
 interface CustomSelectProps<T = string> {
@@ -63,32 +67,34 @@ export function CustomSelect<T = string>({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const portalInputRef = useRef<HTMLInputElement | null>(null);
 
-  const { openPortal, closePortal, PortalComponent, updatePortalPosition, isPortalOpen } = usePortal({
-    wrapperRef,
-    className: "absolute z-10 max-h-[min(24rem,var(--portal-room,24rem))] w-full overflow-auto rounded-lg bg-gray-800 py-1 shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-base",
-  });
+  const { openPortal, closePortal, togglePortal, panelProps, updatePortalPosition, isPortalOpen } = usePortal({ wrapperRef });
+  const placed = panelProps !== null;
 
-  const shouldMaintainFocusRef = useRef(false);
-
-  // Not on touch screens: focusing the search box brings up the keyboard over the options.
+  // Opened, with a keyboard: straight into the search box. Not on touch screens: focusing it brings
+  // up the keyboard over the options.
   useEffect(() => {
-    if (isPortalOpen && portalInputRef.current && !isTouch()) {
-      setTimeout(() => {
-        portalInputRef.current?.focus();
-      }, 0);
-    }
-  }, [isPortalOpen]);
+    if (isPortalOpen && placed && !isTouch()) portalInputRef.current?.focus();
+  }, [isPortalOpen, placed]);
 
-  useLayoutEffect(() => {
-    if (isPortalOpen && shouldMaintainFocusRef.current && portalInputRef.current) {
-      const input = portalInputRef.current;
-      if (document.activeElement !== input) {
-        input.focus();
-        const length = input.value.length;
-        input.setSelectionRange(length, length);
-      }
+  // Focuses the field without opening the list, which tabbing into it does.
+  const keepClosedRef = useRef(false);
+  const focusField = useCallback(() => {
+    keepClosedRef.current = true;
+    inputRef.current?.focus({ preventScroll: true });
+    keepClosedRef.current = false;
+  }, []);
+
+  // Closed: the search starts afresh next time, and the focus the search box had goes back to the
+  // field, so Tab carries on from there.
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (!isPortalOpen) {
+      setQuery("");
+      setHighlightedIndex(-1);
+      if (wasOpenRef.current && !isTouch() && document.activeElement === document.body) focusField();
     }
-  });
+    wasOpenRef.current = isPortalOpen;
+  }, [isPortalOpen, focusField]);
 
   const filteredOptions = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -105,19 +111,29 @@ export function CustomSelect<T = string>({
       onChange(newValue.length > 0 ? newValue : null);
       setQuery("");
       setHighlightedIndex(-1);
-      shouldMaintainFocusRef.current = true;
-      setTimeout(() => updatePortalPosition(), 0);
+      // The field may grow a row of chips: the list moves with it.
+      requestAnimationFrame(() => updatePortalPosition());
     } else {
       onChange(option.key);
-      setQuery("");
-      setHighlightedIndex(-1);
-      shouldMaintainFocusRef.current = false;
       closePortal();
     }
   }, [onChange, closePortal, multiple, normalizedValue, updatePortalPosition]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.ctrlKey || e.metaKey) return; // the page's shortcuts (Ctrl+Enter saves a form)
+    if (!isPortalOpen) {
+      if (e.key === "ArrowDown" || e.key === "Enter") {
+        e.preventDefault();
+        openPortal();
+      }
+      return;
+    }
     switch (e.key) {
+      case "Tab":
+        // The list is at the end of the page: move on from the field instead.
+        focusField();
+        closePortal();
+        break;
       case "ArrowDown":
         e.preventDefault();
         setHighlightedIndex(prev => (prev < filteredOptions.length - 1 ? prev + 1 : prev));
@@ -135,11 +151,9 @@ export function CustomSelect<T = string>({
       case "Escape":
         e.preventDefault();
         closePortal();
-        setHighlightedIndex(-1);
-        shouldMaintainFocusRef.current = false;
         break;
     }
-  }, [highlightedIndex, filteredOptions, handleOptionSelect, closePortal]);
+  }, [highlightedIndex, filteredOptions, handleOptionSelect, isPortalOpen, openPortal, closePortal, focusField]);
 
   const handleInputChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
     setQuery(e.target.value);
@@ -147,24 +161,10 @@ export function CustomSelect<T = string>({
       openPortal();
     }
     setHighlightedIndex(-1);
-    shouldMaintainFocusRef.current = true;
   }, [openPortal, isPortalOpen]);
 
-  const handlePortalInputFocus = useCallback(() => {
-    shouldMaintainFocusRef.current = true;
-  }, []);
-
-  const handlePortalInputBlur = useCallback(() => {
-    setTimeout(() => {
-      if (document.activeElement !== portalInputRef.current &&
-        !wrapperRef.current?.contains(document.activeElement) &&
-        !portalInputRef.current?.parentElement?.parentElement?.contains(document.activeElement)) {
-        shouldMaintainFocusRef.current = false;
-      }
-    }, 100);
-  }, []);
-
-  const handleInputFocus = () => openPortal();
+  // Tabbing into the field opens the list (a keyboard's way in; taps go through onClick).
+  const handleInputFocus = () => { if (!isTouch() && !keepClosedRef.current) openPortal(); };
 
   return (
     <div ref={wrapperRef} className={`relative w-full ${className}`}>
@@ -172,8 +172,9 @@ export function CustomSelect<T = string>({
         className={`relative w-full ${multiple ? "min-h-12" : "h-12"} cursor-default rounded-lg border border-gray-600 bg-gray-800 py-2 pr-10 pl-3 text-left text-gray-100 focus-within:ring-2 focus-within:ring-amber-500 focus:outline-none sm:text-base`}
         onClick={(e) => {
           e.stopPropagation();
-          openPortal();
-          inputRef.current?.focus();
+          // A second tap or click on the field closes it again.
+          togglePortal();
+          if (!isTouch()) focusField();
         }}
       >
         {multiple ? (
@@ -185,7 +186,7 @@ export function CustomSelect<T = string>({
                   className="inline-flex items-center gap-1 rounded bg-slate-900 px-2 py-1 text-gray-100 transition-colors hover:opacity-80"
                 >
                   {option.icon && <img src={option.icon} alt="" loading="lazy" className="h-6 w-6" />}
-                  <span className="truncate text-base">{option.name}</span>
+                  {option.content ?? <span className="truncate text-base">{option.name}</span>}
                   <button
                     type="button"
                     aria-label={`Remove ${option.name}`}
@@ -206,11 +207,13 @@ export function CustomSelect<T = string>({
             )}
           </div>
         ) : (
-          <span className="flex items-center gap-2">
-            {selectedOptions[0]?.icon && <img src={selectedOptions[0].icon} alt="" loading="lazy" className="h-8 w-8" />}
-            <span className="block self-center truncate text-base text-gray-300">
-              {selectedOptions[0]?.name || placeholder}
-            </span>
+          <span className="flex h-full items-center gap-2">
+            {selectedOptions[0]?.icon && <img src={selectedOptions[0].icon} alt="" loading="lazy" className="h-7 w-7 shrink-0" />}
+            {selectedOptions[0]?.content ?? (
+              <span className="block self-center truncate text-base text-gray-300">
+                {selectedOptions[0]?.name || placeholder}
+              </span>
+            )}
           </span>
         )}
 
@@ -232,7 +235,14 @@ export function CustomSelect<T = string>({
         />
       </div>
 
-      <PortalComponent>
+      {isPortalOpen && panelProps && createPortal(
+        <div
+          {...panelProps}
+          role="listbox"
+          aria-label={label ?? placeholder}
+          aria-multiselectable={multiple || undefined}
+          className="max-h-[min(24rem,var(--portal-room,24rem))] overflow-auto overscroll-contain rounded-lg bg-gray-800 py-1 shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-base"
+        >
         <div className="sticky -top-1 z-11 border-b border-gray-700 bg-gray-800 p-2">
           <input
             ref={portalInputRef}
@@ -240,8 +250,6 @@ export function CustomSelect<T = string>({
             value={query}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
-            onFocus={handlePortalInputFocus}
-            onBlur={handlePortalInputBlur}
             // 16px on phones: iOS Safari zooms into smaller text fields.
             className="w-full rounded-md bg-gray-700 px-3 py-2 text-base text-white placeholder-gray-400 ring-1 ring-gray-600 outline-none ring-inset focus:ring-2 focus:ring-amber-500"
             placeholder="Search..."
@@ -262,22 +270,28 @@ export function CustomSelect<T = string>({
                 role="option"
                 aria-selected={isSelected}
                 className={`relative min-h-11 cursor-pointer px-4 py-2 select-none sm:min-h-0 ${index === highlightedIndex ? "bg-gray-700" : ""} hover:bg-gray-700`}
+                // The search box keeps the focus (a mouse press would take it).
+                onMouseDown={e => e.preventDefault()}
                 onClick={() => handleOptionSelect(option)}
               >
                 <div className="flex items-center gap-2">
                   {isSelected ? <Check /> : <Box />}
-                  <div className="flex items-center gap-2">
-                    {option.icon && <img src={option.icon} alt="" loading="lazy" className="h-6 w-6" />}
-                    <span className={`block truncate text-base text-gray-100 ${isSelected ? "font-semibold" : "font-normal"}`}>
-                      {option.name}
-                    </span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    {option.icon && <img src={option.icon} alt="" loading="lazy" className="h-6 w-6 shrink-0" />}
+                    {option.content ?? (
+                      <span className={`block truncate text-base text-gray-100 ${isSelected ? "font-semibold" : "font-normal"}`}>
+                        {option.name}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
             );
           })
         )}
-      </PortalComponent>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

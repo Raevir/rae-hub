@@ -1,160 +1,146 @@
 // A floating panel under (or above) its trigger, drawn in a portal so a scrolling list or a sheet
-// doesn't clip it: a dropdown's options. Closed by a click outside it or Escape. Moved here from the
-// calendar (CLAUDE.md, "Shared code goes into a package").
-import { useState, useRef, useCallback, useEffect, useLayoutEffect, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
-import ReactDOM from 'react-dom';
+// doesn't clip it: a dropdown's options. It follows the trigger while the page (or a sheet, or a
+// panel) scrolls, and closes when the trigger scrolls out of sight; scrolling inside the panel
+// leaves it where it is. Closed by a click outside it or Escape. Moved here from the calendar
+// (CLAUDE.md, "Shared code goes into a package").
+//
+// The hook keeps the state and the position; the caller draws the panel with createPortal and
+// `panelProps` (so the panel is the same element from render to render: its scroll, and the focus
+// in a search box inside it, stay).
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 
-interface UsePortalComponentOptions {
-  wrapperRef?: MutableRefObject<HTMLElement | null>;
-  container?: Element | DocumentFragment;
-  className?: string;
-  style?: CSSProperties;
+interface UsePortalOptions {
+  /** The trigger: the panel goes under it, as wide as it (or wider, MIN_WIDTH). */
+  wrapperRef: MutableRefObject<HTMLElement | null>;
   zIndex?: number;
-  initialOpen?: boolean;
 }
 
-/** Space kept between the portal and the edge of the screen. */
+/** Space kept between the panel and the edge of the screen. */
 const VIEWPORT_MARGIN = 8;
-/** Below this much room under the trigger, the portal opens above it if there is more room there. */
+/** Below this much room under the trigger, the panel opens above it if there is more room there. */
 const MIN_HEIGHT_BELOW = 240;
+/** Under a narrow trigger (half a phone's width) the panel is at least this wide, if the screen is. */
+const MIN_WIDTH = 256;
 
-export function usePortal({
-  wrapperRef,
-  container = document.body,
-  className = "",
-  style = {},
-  zIndex = 99999,
-  initialOpen = false
-}: UsePortalComponentOptions) {
-  const [isPortalOpen, setIsPortalOpen] = useState(initialOpen);
-  const [portalStyle, setPortalStyle] = useState<{
-    top?: number; bottom?: number; left: number; width?: number; maxHeight?: number;
-  }>({
-    top: 0,
-    left: 0,
-  });
+interface Position {
+  top?: number;
+  bottom?: number;
+  left: number;
+  width: number;
+  /** The room it has, for the panel's own max-height (var(--portal-room)). */
+  room: number;
+}
 
+const same = (a: Position | null, b: Position) =>
+  !!a && a.top === b.top && a.bottom === b.bottom && a.left === b.left && a.width === b.width && a.room === b.room;
+
+export function usePortal({ wrapperRef, zIndex = 99999 }: UsePortalOptions) {
+  const [isPortalOpen, setIsPortalOpen] = useState(false);
+  const [position, setPosition] = useState<Position | null>(null);
   const portalRef = useRef<HTMLDivElement | null>(null);
 
-  // Fixed to the viewport, under the trigger, or above it when there is more room there (e.g. in
-  // a sheet at the bottom of a phone screen); never taller than the room it has.
+  // Fixed to the viewport, under the trigger, or above it when there's more room there (e.g. in a
+  // sheet at the bottom of a phone screen); never taller than the room it has.
   const updatePortalPosition = useCallback(() => {
-    if (!wrapperRef) return;
-    const wr = wrapperRef.current;
-    if (!wr) return;
-
-    const rect = wr.getBoundingClientRect();
+    const trigger = wrapperRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
     // The visible height: on phones, what the on-screen keyboard leaves.
     const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    // Scrolled out of sight, or hidden (a closed panel): nothing to hang under.
+    if (rect.bottom < 0 || rect.top > viewportHeight || (rect.width === 0 && rect.height === 0)) {
+      setIsPortalOpen(false);
+      return;
+    }
     const below = viewportHeight - rect.bottom - VIEWPORT_MARGIN;
     const above = rect.top - VIEWPORT_MARGIN;
     const openAbove = below < MIN_HEIGHT_BELOW && above > below;
-
-    setPortalStyle({
+    const screenWidth = document.documentElement.clientWidth;
+    const width = Math.max(rect.width, Math.min(MIN_WIDTH, screenWidth - 2 * VIEWPORT_MARGIN));
+    // Wider than the trigger: kept on the screen.
+    const left = width > rect.width
+      ? Math.max(VIEWPORT_MARGIN, Math.min(rect.left, screenWidth - VIEWPORT_MARGIN - width))
+      : rect.left;
+    const next: Position = {
       ...(openAbove ? { bottom: window.innerHeight - rect.top } : { top: rect.bottom }),
-      left: rect.left,
-      width: rect.width,
-      maxHeight: Math.max(0, openAbove ? above : below),
-    });
+      left,
+      width,
+      room: Math.max(0, Math.round(openAbove ? above : below)),
+    };
+    setPosition(prev => (same(prev, next) ? prev : next));
   }, [wrapperRef]);
 
-  // Update position on mount and when dependencies change
   useLayoutEffect(() => {
-    if (isPortalOpen) {
-      updatePortalPosition();
-    }
+    if (isPortalOpen) updatePortalPosition();
+    else setPosition(null);
   }, [isPortalOpen, updatePortalPosition]);
 
-  // Handle resize and scroll events
+  // Follow the trigger: once a frame at most, and not for scrolling inside the panel itself.
   useEffect(() => {
     if (!isPortalOpen) return;
-
-    const handleResize = () => updatePortalPosition();
-    const handleScroll = () => updatePortalPosition();
-
-    // Capture, so scrolling inside a container (a modal, a sheet) moves it too.
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('scroll', handleScroll, true);
-    window.visualViewport?.addEventListener('resize', handleResize);
-
+    let frame = 0;
+    const schedule = (e?: Event) => {
+      if (e?.type === "scroll" && e.target instanceof Node && portalRef.current?.contains(e.target)) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(updatePortalPosition);
+    };
+    // Capture, so scrolling inside a container (a dialog, a sheet, a panel) moves it too.
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, true);
+    window.visualViewport?.addEventListener("resize", schedule);
+    window.visualViewport?.addEventListener("scroll", schedule);
     return () => {
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('scroll', handleScroll, true);
-      window.visualViewport?.removeEventListener('resize', handleResize);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
+      window.visualViewport?.removeEventListener("resize", schedule);
+      window.visualViewport?.removeEventListener("scroll", schedule);
     };
   }, [isPortalOpen, updatePortalPosition]);
 
-  // Handle click outside and escape key
+  // A press outside the trigger and the panel, or Escape, closes it.
   useEffect(() => {
     if (!isPortalOpen) return;
-
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
-
-      // don't close if clicking on trigger or portal content
-      if (wrapperRef?.current?.contains(target)) return;
-      if (portalRef?.current?.contains(target)) return;
-
+      if (wrapperRef.current?.contains(target) || portalRef.current?.contains(target)) return;
       setIsPortalOpen(false);
     };
-
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         e.stopPropagation();
         setIsPortalOpen(false);
       }
     };
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown, true);
-
+    document.addEventListener("pointerdown", handlePointerDown);
+    // On the window, so it comes before a dialog's own Escape (often a capturing listener on the
+    // document): the first press closes only this.
+    window.addEventListener("keydown", handleKeyDown, true);
     return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown, true);
+      document.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [isPortalOpen, wrapperRef]);
 
   const openPortal = useCallback(() => setIsPortalOpen(true), []);
   const closePortal = useCallback(() => setIsPortalOpen(false), []);
-  const togglePortal = useCallback(() => setIsPortalOpen(prev => !prev), []);
+  const togglePortal = useCallback(() => setIsPortalOpen(open => !open), []);
 
-  const PortalComponent = ({ children }: { children: ReactNode }) => {
-    const portalContent = (
-      isPortalOpen && (
-        <div
-          ref={portalRef}
-          className={className}
-          style={{
-            position: 'fixed',
-            top: portalStyle.top,
-            bottom: portalStyle.bottom,
-            left: portalStyle.left,
-            width: portalStyle.width,
-            // The room it has; className can cap the height with max-h-[min(...,var(--portal-room))].
-            '--portal-room': portalStyle.maxHeight !== undefined ? `${portalStyle.maxHeight}px` : undefined,
-            ...style,
-            zIndex
-          } as CSSProperties}
-        >
-          {children}
-        </div>
-      )
-    );
-
-    return typeof document !== 'undefined' ? (
-      ReactDOM.createPortal(portalContent, container)
-    ) : null;
+  /** For the panel's element: its ref and where it goes. Null while closed (or not placed yet). */
+  const panelProps = position && {
+    ref: portalRef,
+    style: {
+      position: "fixed",
+      top: position.top,
+      bottom: position.bottom,
+      left: position.left,
+      width: position.width,
+      // The room it has; the panel's class can cap its height with max-h-[min(...,var(--portal-room))].
+      "--portal-room": `${position.room}px`,
+      zIndex,
+    } as CSSProperties,
   };
 
-  return {
-    isPortalOpen,
-    openPortal,
-    closePortal,
-    togglePortal,
-    setPortalStyle,
-    updatePortalPosition,
-    PortalComponent,
-    portalRef
-  };
+  return { isPortalOpen, openPortal, closePortal, togglePortal, updatePortalPosition, portalRef, panelProps };
 }

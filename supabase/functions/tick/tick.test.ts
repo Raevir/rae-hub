@@ -15,6 +15,7 @@ const recurring = (overrides: Partial<RecurringTaskRow> = {}): RecurringTaskRow 
   recurrence_type: "days",
   recurrence_value: 7,
   genre: { name: "HSR" },
+  category: null,
   ...overrides,
 });
 
@@ -32,6 +33,7 @@ describe("planSuccessors", () => {
       userId: USER,
       title: "Weekly boss",
       genreName: "HSR",
+      reminderHours: undefined,
       timeZone: WARSAW,
       expectedCreatedAt: "2026-12-01T17:00:00.123456+00:00",
       createdAt: "2026-12-08T17:00:00.000Z",
@@ -76,6 +78,24 @@ describe("successorMessage", () => {
     const now = new Date("2026-12-08T17:00:00Z");
     const [plan] = planSuccessors([recurring({ genre: null, due_datetime: null, title: " " })], new Map([[USER, WARSAW]]), now);
     expect(successorMessage(plan, 42, now)).toMatchObject({ title: "🔁 Untitled", body: "New occurrence" });
+  });
+});
+
+describe("successorMessage for a category that notifies late", () => {
+  const start = new Date("2026-12-08T17:00:00Z");
+  const message = (due: string | null) => {
+    const task = recurring({ category: { reminder_hours: 6 }, recurrence_value: 1, created_at: "2026-12-07T17:00:00Z", due_datetime: due });
+    const [plan] = planSuccessors([task], new Map([[USER, WARSAW]]), start);
+    return successorMessage(plan, 42, start);
+  };
+
+  it("says nothing while the task is due later than that", () => {
+    expect(message("2026-12-08T16:59:00Z")).toBeNull();
+  });
+
+  it("still tells of one due within it, or without a due time", () => {
+    expect(message("2026-12-07T22:00:00Z")).not.toBeNull();
+    expect(message(null)).not.toBeNull();
   });
 });
 

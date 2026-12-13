@@ -13,6 +13,7 @@ export interface RecurringTaskRow {
   recurrence_type: string | null;
   recurrence_value: number | null;
   genre: { name: string } | null;
+  category: { reminder_hours: number } | null;
 }
 
 export interface SuccessorPlan {
@@ -20,6 +21,8 @@ export interface SuccessorPlan {
   userId: string;
   title: string;
   genreName: string | null;
+  /** When its category starts notifying, in hours before it is due. */
+  reminderHours?: number;
   timeZone: string;
   expectedCreatedAt: string;
   /** ISO UTC start and due time of the new occurrence. */
@@ -56,6 +59,7 @@ export function planSuccessors(
       userId: task.user_id,
       title: task.title,
       genreName: task.genre?.name ?? null,
+      reminderHours: task.category?.reminder_hours,
       timeZone,
       expectedCreatedAt: task.created_at,
       createdAt: fromZonedWallTime(next.start, timeZone).toISOString(),

@@ -4,6 +4,7 @@ import {
   countTasks,
   dueLine,
   formatClock,
+  isTooEarly,
   joinParts,
   listBody,
   listLine,
@@ -46,9 +47,10 @@ const COMBINE_FROM = 3;
 
 /**
  * "🔁 Weekly raid" / "New occurrence · due Thu 18:00 · RPG", when the server creates the next
- * occurrence of a recurring task.
+ * occurrence of a recurring task. Null if its category doesn't want to hear of it this early.
  */
-export function successorMessage(plan: SuccessorPlan, newTaskId: number, now: Date): PushMessage {
+export function successorMessage(plan: SuccessorPlan, newTaskId: number, now: Date): PushMessage | null {
+  if (plan.dueDatetime && isTooEarly(new Date(plan.dueDatetime), now, plan.reminderHours)) return null;
   return {
     userId: plan.userId,
     title: `${NEW_OCCURRENCE} ${taskName(plan.title)}`,

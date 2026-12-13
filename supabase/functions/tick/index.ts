@@ -1,7 +1,8 @@
 // The once-a-minute server job, called by pg_cron (migration 20261204110100_schedule_tick.sql).
 // It replaces the desktop app's background jobs (src-tauri/src/scheduler.rs):
 //   1. creates the next occurrence of recurring tasks whose new period has started;
-//   2. sends due-soon reminders (24 h, 12 h, 6-1 h before the due time);
+//   2. sends due-soon reminders (24 h, 12 h, 6-1 h before the due time, or only the later ones: a
+//      category's reminder_hours);
 // and delivers notifications for both as Web Push to every device the user enabled, and over
 // Realtime to the desktop app (private channel `notifications:<user id>`, see
 // src/components/features/DesktopNotifications.tsx).
@@ -106,7 +107,7 @@ async function loadTimeZones(): Promise<Map<string, string>> {
 async function createRecurringTasks(now: Date) {
   const { data, error } = await supabase
     .from("tasks")
-    .select("id, user_id, title, created_at, due_datetime, recurrence_type, recurrence_value, genre:task_genres(name)")
+    .select("id, user_id, title, created_at, due_datetime, recurrence_type, recurrence_value, genre:task_genres(name), category:task_categories(reminder_hours)")
     .not("recurrence_type", "is", null);
   if (error) throw new Error(error.message);
 
@@ -114,6 +115,7 @@ async function createRecurringTasks(now: Date) {
   const plans = planSuccessors(data as unknown as RecurringTaskRow[], timeZones, now);
 
   const messages: PushMessage[] = [];
+  let created = 0;
   for (const plan of plans) {
     const { data: newId, error } = await supabase.rpc("create_recurring_successor", {
       p_task_id: plan.taskId,
@@ -125,10 +127,12 @@ async function createRecurringTasks(now: Date) {
     // null: the task changed or another run created it; the next run looks again.
     if (newId !== null) {
       console.log(`Created next occurrence of task ${plan.taskId} (${timeZoneOf(plan.userId, timeZones)}): ${newId}`);
-      messages.push(successorMessage(plan, newId as number, now));
+      created++;
+      const message = successorMessage(plan, newId as number, now);
+      if (message) messages.push(message);
     }
   }
-  return { created: messages.length, messages };
+  return { created, messages };
 }
 
 async function claimReminders(now: Date) {

@@ -43,6 +43,14 @@ export function urgencyDot(due: Date, now: Date): string {
   return URGENCY.later;
 }
 
+/** Reminders start this long before a task is due, unless its category starts them later. */
+export const DEFAULT_REMINDER_HOURS = 24;
+
+/** Whether a task's category (its `reminder_hours`) wants nothing about the task yet. */
+export function isTooEarly(due: Date, now: Date, reminderHours = DEFAULT_REMINDER_HOURS): boolean {
+  return reminderHours < DEFAULT_REMINDER_HOURS && due.getTime() - now.getTime() > reminderHours * HOUR;
+}
+
 /** A task's name; a notification is not the place for an empty title. */
 export function taskName(title: string): string {
   return title.trim() || "Untitled";

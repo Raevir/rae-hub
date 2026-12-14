@@ -38,6 +38,26 @@ before calling UI work done:
   purpose); a component whose layout depends on the room it has, not the screen, uses a container
   query (`@container`, `@3xl:`) rather than a screen breakpoint.
 
+## Nothing moves while it's being used
+
+Typing in a field, or picking something, never moves or resizes that field, the controls around it
+or the dialog, sheet or dropdown it's in. The content that changes does so below them.
+
+- A dialog or sheet with a search, or whose content changes while it's open: `tall` (on
+  `BottomSheet`, and on FGO's `Dialog`), which keeps its height whatever is in it. Or anchor it at
+  the top, so it only grows downwards (the calendar's task form).
+- A list filtered on a page: at least a screen tall with `min-h-dvh [overflow-anchor:none]`, so the
+  page doesn't shorten, nor scroll after a row that went, under a sticky search.
+- A count or status beside a field keeps the room of its longest text (FGO's `SearchCount`).
+- A message or value that comes and goes has its place kept, or goes on a line that's there anyway.
+- A dropdown keeps the height it opened with, and its field doesn't grow while it's open
+  (`CustomSelect` does both).
+
+Measure it rather than judge by eye, in every module the change touches (a shared component: FGO
+and the calendar): the field's `getBoundingClientRect()` before and after typing many, few and no
+matches, and after picking several; on the phone and on desktop; at the top of the page and
+scrolled down.
+
 ## No hints in the UI
 
 The app has one user, who knows how everything in it works: no help text under controls, no

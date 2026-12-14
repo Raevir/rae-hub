@@ -4,7 +4,7 @@
 // package"). Options may carry an icon: its address. On a touch screen the options open in a
 // bottom sheet instead (SelectSheet.tsx), and the field is only a button: no × on the chosen ones
 // (too small to tap; they're unticked in the sheet) and no text field inside for iOS to focus.
-import { useMemo, useState, useRef, useCallback, useEffect, type KeyboardEvent, type ChangeEvent, type ReactNode } from "react";
+import { useMemo, useState, useRef, useCallback, useEffect, useLayoutEffect, type KeyboardEvent, type ChangeEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { SelectSheet } from "./SelectSheet";
 import { usePortal } from "./usePortal";
@@ -69,7 +69,7 @@ export function CustomSelect<T = string>({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const portalInputRef = useRef<HTMLInputElement | null>(null);
 
-  const { openPortal, closePortal, togglePortal, panelProps, updatePortalPosition, isPortalOpen } = usePortal({ wrapperRef });
+  const { openPortal, closePortal, togglePortal, panelProps, isPortalOpen, portalRef } = usePortal({ wrapperRef });
   const placed = panelProps !== null;
 
   const [touch] = useState(isTouch);
@@ -79,6 +79,17 @@ export function CustomSelect<T = string>({
   useEffect(() => {
     if (isPortalOpen && placed) portalInputRef.current?.focus();
   }, [isPortalOpen, placed]);
+
+  // The list keeps the height it opened with while a search shortens it: opened above the field, its
+  // search box would move down.
+  const [openHeight, setOpenHeight] = useState<number | null>(null);
+  useLayoutEffect(() => setOpenHeight(placed ? portalRef.current?.offsetHeight ?? null : null), [placed, portalRef]);
+
+  // Nor does the field grow with the chosen ones while the list is open: the list hangs from it, so its
+  // search box would move at each pick. It takes the height they need once closed.
+  const fieldRef = useRef<HTMLDivElement | null>(null);
+  const [fieldHeight, setFieldHeight] = useState<number | null>(null);
+  useLayoutEffect(() => setFieldHeight(isPortalOpen ? fieldRef.current?.offsetHeight ?? null : null), [isPortalOpen]);
 
   // Focuses the field without opening the list, which tabbing into it does.
   const keepClosedRef = useRef(false);
@@ -115,13 +126,11 @@ export function CustomSelect<T = string>({
       onChange(newValue.length > 0 ? newValue : null);
       setQuery("");
       setHighlightedIndex(-1);
-      // The field may grow a row of chips: the list moves with it.
-      requestAnimationFrame(() => updatePortalPosition());
     } else {
       onChange(option.key);
       closePortal();
     }
-  }, [onChange, closePortal, multiple, normalizedValue, updatePortalPosition]);
+  }, [onChange, closePortal, multiple, normalizedValue]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent<HTMLInputElement>) => {
     if (e.ctrlKey || e.metaKey) return; // the page's shortcuts (Ctrl+Enter saves a form)
@@ -173,7 +182,9 @@ export function CustomSelect<T = string>({
   return (
     <div ref={wrapperRef} className={`relative w-full ${className}`}>
       <div
-        className={`relative w-full ${multiple ? "min-h-12" : "h-12"} cursor-default rounded-lg border border-gray-600 bg-gray-800 py-2 pr-10 pl-3 text-left text-gray-100 focus-within:ring-2 focus-within:ring-amber-500 focus:outline-none sm:text-base`}
+        ref={fieldRef}
+        style={fieldHeight === null ? undefined : { height: fieldHeight, overflow: "clip" }}
+        className={`relative w-full ${multiple && !touch ? "min-h-12" : "h-12"} cursor-default rounded-lg border border-gray-600 bg-gray-800 py-2 pr-10 pl-3 text-left text-gray-100 focus-within:ring-2 focus-within:ring-amber-500 focus:outline-none sm:text-base`}
         {...(touch ? {
           role: "button",
           tabIndex: 0,
@@ -190,12 +201,14 @@ export function CustomSelect<T = string>({
         }}
       >
         {multiple ? (
-          <div className="flex flex-wrap items-center gap-1">
+          // On a touch screen one line, with how many: a field that grew would move the sheet it's in.
+          <div className="flex h-full items-center gap-2">
+          <div className={`flex min-w-0 items-center gap-1 ${touch ? "flex-1 overflow-hidden" : "flex-wrap"}`}>
             {selectedOptions.length > 0 ? (
               selectedOptions.map((option) => (
                 <span
                   key={String(option.key)}
-                  className="inline-flex items-center gap-1 rounded bg-slate-900 px-2 py-1 text-gray-100 transition-colors hover:opacity-80"
+                  className={`inline-flex items-center gap-1 rounded bg-slate-900 px-2 text-gray-100 transition-colors hover:opacity-80 ${touch ? "max-w-full shrink-0 py-0.5" : "py-1"}`}
                 >
                   {option.icon && <img src={option.icon} alt="" loading="lazy" className="h-6 w-6" />}
                   {option.content ?? <span className="truncate text-base">{option.name}</span>}
@@ -217,6 +230,8 @@ export function CustomSelect<T = string>({
             ) : (
               <span className="self-center truncate text-base text-gray-300">{placeholder}</span>
             )}
+          </div>
+          {touch && selectedOptions.length > 1 && <span className="shrink-0 text-base text-gray-300 tabular-nums">{selectedOptions.length}</span>}
           </div>
         ) : (
           <span className="flex h-full items-center gap-2">
@@ -266,12 +281,13 @@ export function CustomSelect<T = string>({
       {isPortalOpen && panelProps && createPortal(
         <div
           {...panelProps}
+          style={{ ...panelProps.style, minHeight: openHeight === null ? undefined : `min(${openHeight}px, var(--portal-room))` }}
           role="listbox"
           aria-label={label ?? placeholder}
           aria-multiselectable={multiple || undefined}
-          className="max-h-[min(24rem,var(--portal-room,24rem))] overflow-auto overscroll-contain rounded-lg bg-gray-800 py-1 shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-base"
+          className="max-h-[min(24rem,var(--portal-room,24rem))] overflow-auto overscroll-contain rounded-lg bg-gray-800 pb-1 shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-base"
         >
-        <div className="sticky -top-1 z-11 border-b border-gray-700 bg-gray-800 p-2">
+        <div className="sticky top-0 z-11 border-b border-gray-700 bg-gray-800 p-2">
           <input
             ref={portalInputRef}
             type="text"

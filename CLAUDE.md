@@ -10,7 +10,7 @@ Before writing a UI component, hook or helper, look for one that already exists:
 
 1. `packages/*`: shared packages (`@reavir/<name>`), e.g. `@reavir/module-contract`.
 2. The hub's own `src/`.
-3. The other modules: `modules/calendar/src`, `modules/fgo/src`, `modules/example/src`.
+3. The other modules: `modules/calendar/src`, `modules/fgo/src`.
 
 If something fits, use it. If it almost fits, extend it (an optional prop) rather than writing a
 second one.
@@ -72,7 +72,8 @@ When a module needs something another module or the hub already has (a component
 button, bottom sheet, dialog, stepper or select; a hook; a helper), move it into a workspace
 package under `packages/` and have both import it, instead of copying it:
 
-- Shared React components and hooks: `packages/ui` (`@reavir/ui`): `BottomSheet`, `EditButton`,
+- Shared React components and hooks: `packages/ui` (`@reavir/ui`): `BottomSheet`, `BottomNav` (a module's
+  pages and main actions on phones: the bar at the bottom, icons only), `EditButton`,
   `CustomSelect` (the filter dropdowns, one or several choices, with search), `PullDownPanel`
   (desktop: the strip at the top whose chevron or F2 pulls down a module's controls and filters;
   phones put the same controls in a `BottomSheet`), `Switch` (an on/off setting: use it instead of

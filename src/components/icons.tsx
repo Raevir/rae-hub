@@ -26,17 +26,18 @@ export const ErrorIcon =(p: IconProps) => <Svg {...p}><circle cx="12" cy="12" r=
 const DEFAULT_ACCENT = "#64748b";
 
 /**
- * A module's icon in a tile of its accent colour: the module's own SVG, its short text, or the
+ * A module's picture, or without one its icon in a tile of its accent colour: the module's own SVG, its short text, or the
  * first letter of its name.
  */
-const TILE = { sm: "h-7 w-7 rounded-lg", lg: "h-12 w-12 rounded-xl" };
-const GLYPH = { sm: "h-4 w-4", lg: "h-6 w-6" };
+const TILE = { sm: "h-7 w-7 rounded-lg", lg: "h-16 w-16 rounded-[22.5%]" };
+const GLYPH = { sm: "h-4 w-4", lg: "h-8 w-8" };
 
 export function ModuleIcon({ module, size }: { module: HubModule; size: "sm" | "lg" }) {
   const accent = module.accent ?? DEFAULT_ACCENT;
   const { icon: Icon } = module;
   const tile = TILE[size];
   const glyph = GLYPH[size];
+  if (module.image) return <img src={module.image} alt="" draggable={false} className={`shrink-0 object-cover select-none ${tile}`} />;
 
   return (
     <span

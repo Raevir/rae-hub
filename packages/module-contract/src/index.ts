@@ -44,11 +44,13 @@ export interface ModuleManifest {
   /** One line for the start screen. */
   description?: string;
   /**
-   * The module's icon on its card and in the hub's navigation: a component drawing an outline SVG in
+   * The module's icon in the hub's navigation (and on its card, without an `image`): a component drawing an outline SVG in
    * `currentColor` on a 24 x 24 grid (the hub sets its size and colour through `className`).
    * A short text (one or two letters) also works; without either, the hub shows the name's first letter.
    */
   icon?: ModuleIcon;
+  /** The address of its picture on the start screen: square, about 150 px or an SVG; the hub rounds its corners. */
+  image?: string;
   /** The card's colour, as a CSS colour. */
   accent?: string;
   /** CONTRACT_VERSION the module was built against. */

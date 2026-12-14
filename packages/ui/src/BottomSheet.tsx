@@ -49,16 +49,30 @@ function useAboveKeyboard(active: boolean) {
   return area;
 }
 
-/** How long sliding in or out takes (ms); matches `duration-200` below. */
-const SLIDE_MS = 200;
-/** A drag down closes the sheet past this much of its height... */
+/** How a slide goes: how long it takes, and its curve. */
+interface Slide { ms: number; easing: string }
+/** Quick to start, then a long, soft finish, as on iOS: sliding in, and back up after a pull. */
+const SOFT = "cubic-bezier(0.32, 0.72, 0, 1)";
+const SLIDE_IN: Slide = { ms: 350, easing: SOFT };
+/** Closed by a button or a slow pull: nothing to wait for any more, so shorter. */
+const SLIDE_OUT: Slide = { ms: 280, easing: SOFT };
+/** Closed by a flick: goes on at the finger's speed (the curve starts as steep as a straight line). */
+const flickOut = (distance: number, speed: number): Slide => ({
+  ms: Math.round(Math.min(320, Math.max(120, distance / speed))),
+  easing: "cubic-bezier(0.33, 0.33, 0.67, 1)",
+});
+
+/** A drag down closes the sheet past this much of its height, or this far (px) on a tall one... */
 const CLOSE_FRACTION = 0.3;
+const CLOSE_DISTANCE = 140;
+/** Let go moving up at least this fast (px per ms), it stays, however far down it is. */
+const STAY_VELOCITY = 0.1;
 /** ...or when let go moving down at least this fast (px per ms), as a flick. */
 const CLOSE_VELOCITY = 0.5;
 /** A flick's speed is the one over its last this long (ms); held still that long before letting go, it's none. */
 const FLICK_MS = 100;
 /** The content has to have been at its top, not scrolling, this long (ms) before a pull drags the sheet. */
-const SCROLL_REST_MS = 200;
+const SCROLL_REST_MS = 100;
 /** A finger has to move this far (px) to tell a pull from a tap, a scroll or a sideways swipe. */
 const PULL_SLOP = 3;
 
@@ -85,7 +99,9 @@ export function BottomSheet({ title, onClose, children, headerAction, heading, t
   /** How far the sheet is dragged down (px), or null when not being dragged. */
   const [dragY, setDragY] = useState<number | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ startY: number; lastY: number; recent: { y: number; time: number }[] } | null>(null);
+  const [slide, setSlide] = useState(SLIDE_IN);
+  /** `grabY`: where the finger took hold; `startY`: where it would have with the sheet all the way up. */
+  const drag = useRef<{ grabY: number; startY: number; lastY: number; recent: { y: number; time: number }[] } | null>(null);
 
   useScrollLock();
 
@@ -96,13 +112,15 @@ export function BottomSheet({ title, onClose, children, headerAction, heading, t
   }, []);
 
   /** Slides out, then closes. */
-  const close = () => {
+  const slideOut = (how: Slide) => {
     if (closing) return;
+    setSlide(how);
     setClosing(true);
     setDragY(null);
     setShown(false);
-    setTimeout(onClose, SLIDE_MS);
+    setTimeout(onClose, how.ms);
   };
+  const close = () => slideOut(SLIDE_OUT);
 
   const self = useRef({});
   useEffect(() => {
@@ -120,8 +138,11 @@ export function BottomSheet({ title, onClose, children, headerAction, heading, t
   });
 
   const startDrag = (y: number, time: number) => {
-    drag.current = { startY: y, lastY: y, recent: [{ y, time }] };
-    setDragY(0);
+    // Taken hold of while still sliding: from where it is.
+    const at = panelRef.current ? Math.max(0, new DOMMatrixReadOnly(getComputedStyle(panelRef.current).transform).m42) : 0;
+    drag.current = { grabY: y, startY: y - at, lastY: y, recent: [{ y, time }] };
+    setSlide(SLIDE_IN);
+    setDragY(at);
   };
 
   const moveDrag = (y: number, time: number) => {
@@ -137,12 +158,13 @@ export function BottomSheet({ title, onClose, children, headerAction, heading, t
     if (!d) return;
     drag.current = null;
     const height = panelRef.current?.offsetHeight ?? 0;
-    const dragged = Math.max(0, d.lastY - d.startY);
+    const dragged = Math.max(0, d.lastY - d.grabY);
     const first = d.recent[0];
     const last = d.recent[d.recent.length - 1];
     const speed = (last.y - first.y) / Math.max(1, last.time - first.time);
-    const flicked = dragged > 10 && time - last.time < FLICK_MS && speed > CLOSE_VELOCITY;
-    if (dragged > height * CLOSE_FRACTION || flicked) close();
+    const moving = time - last.time < FLICK_MS;
+    if (dragged > 10 && moving && speed > CLOSE_VELOCITY) slideOut(flickOut(height - (d.lastY - d.startY), speed));
+    else if (dragged > Math.min(height * CLOSE_FRACTION, CLOSE_DISTANCE) && !(moving && speed < -STAY_VELOCITY)) close();
     else setDragY(null); // back up, with the transition
   };
 
@@ -211,6 +233,7 @@ export function BottomSheet({ title, onClose, children, headerAction, heading, t
   const dragging = dragY !== null;
   const height = panelRef.current?.offsetHeight || 1;
   const transform = dragging ? `translateY(${dragY}px)` : shown ? "translateY(0)" : "translateY(100%)";
+  const transition = (property: string) => (dragging ? "none" : `${property} ${slide.ms}ms ${slide.easing}`);
   const backdropOpacity = !shown ? 0 : dragging ? Math.max(0, 1 - dragY / height) : 1;
 
   return createPortal(
@@ -219,8 +242,8 @@ export function BottomSheet({ title, onClose, children, headerAction, heading, t
       style={aboveKeyboard ? { top: aboveKeyboard.top, height: aboveKeyboard.height, bottom: "auto" } : undefined}
     >
       <div
-        className={`fixed inset-0 touch-none bg-black/60 ${dragging ? "" : "transition-opacity duration-200"}`}
-        style={{ opacity: backdropOpacity }}
+        className="fixed inset-0 touch-none bg-black/60"
+        style={{ opacity: backdropOpacity, transition: transition("opacity") }}
         onClick={close}
       />
       <div
@@ -229,8 +252,8 @@ export function BottomSheet({ title, onClose, children, headerAction, heading, t
         aria-label={title}
         className={`relative flex flex-col overflow-hidden rounded-t-2xl border-t border-white/10 bg-gray-900 text-gray-100
           ${tall ? "h-[calc(100%-var(--safe-top)-1rem)]" : "max-h-[calc(100dvh-var(--safe-top)-1rem)]"} ${aboveKeyboard ? "" : "pb-(--safe-bottom)"}
-          ${dragging ? "will-change-transform" : "transition-transform duration-200 ease-out"}`}
-        style={{ transform }}
+          ${dragging ? "will-change-transform" : ""}`}
+        style={{ transform, transition: transition("transform") }}
       >
         <div
           className="cursor-grab touch-none select-none active:cursor-grabbing"

@@ -2,6 +2,7 @@
 // goes into a package"). Plain components styled with Tailwind classes.
 export { ActivityBar } from "./ActivityBar";
 export { track, trackedFetch, useAnyActivity, useShownWhile } from "./activity";
+export { BottomNav, FilterNavIcon, NavIcon, type BottomNavItem } from "./BottomNav";
 export { BottomSheet } from "./BottomSheet";
 export { CloseButton } from "./CloseButton";
 export { CustomSelect, type SelectOption } from "./CustomSelect";

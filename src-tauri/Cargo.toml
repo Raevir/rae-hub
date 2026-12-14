@@ -1,5 +1,6 @@
 [package]
 name = "rae-hub"
+# Not the app's version: tauri.conf.json takes that from package.json.
 version = "0.1.0"
 description = "Rae Hub: my apps in one desktop window"
 authors = ["Reavir"]

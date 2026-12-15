@@ -2,7 +2,13 @@
 
 Open work first; below it, what was decided and done, in short (the details are in git history).
 
-### FGO
+## FGO
+
+### UI
+
+#### Party Page
+- [ ] Thumb hash when dragging fix
+- [ ] Verify if the CE portrait crop-out is correct
 
 ### Translations
 

@@ -15,6 +15,11 @@ Before writing a UI component, hook or helper, look for one that already exists:
 If something fits, use it. If it almost fits, extend it (an optional prop) rather than writing a
 second one.
 
+Keep the same conventions across modules. Before introducing a new API, prop, helper, component,
+or implementation style, check the existing modules and reuse their established pattern or refactor them, the point is to have same style all across the board. If the
+same behavior already exists elsewhere, keep its naming and usage consistent instead of inventing
+a parallel one. This applies to all shared behavior, not only UI.
+
 The same action looks and behaves the same everywhere in the app: editing is always `EditButton`
 (as in both FGO and the calendar), a sheet from below is always `BottomSheet`, and so on. When a
 module draws its own version of something the app already has, replace it with the shared one.
@@ -102,3 +107,9 @@ contract types are still a local copy, from before this: TODO.md, "Decisions", 1
   checks submodules out without a branch).
 - The FGO module's database lives in the hub's `supabase/migrations`; its game data comes from the
   sync (`npm run sync` in `modules/fgo`, see `scripts/sync-atlas.mjs`).
+
+## Command execution
+
+Run routine, non-destructive commands directly without asking for confirmation.
+This includes inspecting files, git status/diff, typechecks, tests, builds, and
+local validation. Ask only before destructive actions or external writes.

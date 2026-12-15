@@ -8,6 +8,7 @@ export { CloseButton } from "./CloseButton";
 export { CustomSelect, type SelectOption } from "./CustomSelect";
 export { PullDownPanel } from "./PullDownPanel";
 export { Switch } from "./Switch";
+export { ThumbHashImage } from "./ThumbHashImage";
 export { usePortal } from "./usePortal";
 export { EditButton } from "./EditButton";
 export { IconToggle } from "./IconToggle";

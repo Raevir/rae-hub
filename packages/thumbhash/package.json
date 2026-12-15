@@ -1,0 +1,17 @@
+{
+  "name": "@reavir/thumbhash",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared ThumbHash generation and decoding for Rae Hub modules.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "thumbhash": "^0.1.1"
+  }
+}

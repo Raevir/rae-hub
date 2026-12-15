@@ -1,4 +1,4 @@
-import { useEffect, useState, type ImgHTMLAttributes } from "react";
+import { useEffect, useRef, useState, type ImgHTMLAttributes } from "react";
 
 interface ThumbHashImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "className"> {
   src: string;
@@ -20,21 +20,27 @@ export function ThumbHashImage({
   ...props
 }: ThumbHashImageProps) {
   const [loaded, setLoaded] = useState(false);
+  const imageRef = useRef<HTMLImageElement>(null);
 
-  useEffect(() => setLoaded(false), [src]);
+  useEffect(() => {
+    setLoaded(false);
+    const image = imageRef.current;
+    if (image?.complete && image.naturalWidth > 0) setLoaded(true);
+  }, [src]);
 
   return (
     <span className={`relative inline-block overflow-hidden ${className}`}>
       {placeholderUrl && <img src={placeholderUrl} alt="" aria-hidden="true" className={`absolute inset-0 ${placeholderImageClassName}`} />}
       <img
         {...props}
+        ref={imageRef}
         src={src}
         alt={alt}
         onLoad={event => {
           setLoaded(true);
           onLoad?.(event);
         }}
-        className={`${imageClassName} ${placeholderUrl && !loaded ? "opacity-0" : "opacity-100"}`}
+        className={`relative z-10 ${imageClassName} ${placeholderUrl && !loaded ? "opacity-0" : "opacity-100"}`}
       />
     </span>
   );

@@ -8,14 +8,37 @@ A module (`modules/pulls`, repository gacha-pulls) replacing the Google Sheet of
 pulls: Genshin, HSR (collab banners too), ZZZ, WuWa, Endfield, Arknights. Pulls added by hand; the
 sheet's data imported once from its backup (`../gacha-sheet-backup`, the sheet itself is private).
 
-- [x] Skeleton, tables (`*_pulls.sql`), game rules, stats checked against the sheet's own totals
-- [ ] Import the sheet (dry run matches its Main tab and Pull Chart; HSR's Main row counts the
-      collab 5★s but not their pulls, so its 4,459 is the sheet's slip: its HSR tab says 4,556)
-- [ ] Dates for the two undated last rows (WuWa Lily, HSR "Aha"); Arknights has none at all
-- [ ] Game pages: history, filters, add and change a pull (form)
-- [ ] Chart library check (Recharts vs uPlot, on the Arknights history), then the charts: per month,
-      pity spread, win/loss runs, my rate against the official one
-- [ ] Endfield's rules (hard pity, rates): not in the sheet
+- [x] Skeleton, tables (`*_pulls.sql`, applied), game rules, stats checked against the sheet's own
+      totals; registered in the hub, own repository pushed
+- [x] Import the sheet: 599 pulls, 19 progress rows (matches its Main tab and Pull Chart; HSR's
+      Main row counts the collab 5★s but not their pulls, so its 4,459 is the sheet's slip: its HSR
+      tab says 4,556). Endfield's pity is its Total − 1, as the other games count it
+- [ ] Dates for the two undated last rows (WuWa Lily, HSR "Aha"): set them from their rows' edit
+      button now; Arknights has none at all, so it stays out of the charts over time (or dates by
+      banner, from the wiki?)
+- [x] Soft and hard pity per banner (`games.ts`, the players' measures where the games don't
+      publish them), Endfield's rules and rates; the bars coloured by them (`pityZone`)
+- [x] Units and their icons (`*_pulls_units.sql`, applied; `src/sources.ts`): only the ones pulled.
+      Imported 305 units with icons, 506 of the 599 pulls linked (`npm run import-units`)
+- [ ] The 54 names the import didn't find (typos, my short names, Arknights alters and CN-only
+      operators): from each pull's form (Find), my name and the source's side by side
+- [x] Overview: a card per game, opening its page; checked on the phone and desktop
+- [x] Game pages (`/m/pulls/<game>`, `/<game>/<banner>`): games and banners as tabs (`Tabs`), the
+      pity now and the guarantee, the banner's numbers, its history newest first (two columns on
+      a 2560 screen)
+  - [x] Add a pull (`Add a pull` at the top; `Dialog` / `BottomSheet`): starts from the progress,
+        then sets it back to 0 (guaranteed after a lost 50/50)
+  - [x] Change and delete a pull (`EditButton` on its row; Undo in the toast), the progress by hand
+  - [ ] Changing the last pull's 50/50 doesn't change the guarantee: set it by hand for now
+  - [ ] Filters (`PullDownPanel` on desktop, `BottomSheet` on phones: outcome, year), once the
+        lists are long enough to want them
+  - [ ] Phones: `BottomNav`? The games are tabs at the top for now (seven don't fit as icons)
+- [ ] Chart library check (Recharts vs uPlot, on the Arknights history; production build, 4× CPU
+      throttle), else simple SVG; then the charts:
+  - [ ] Pulls per month (the Pull Chart tab), per game and all together
+  - [ ] Pity spread: how many came at each pity, soft pity visible
+  - [ ] Win/loss runs on the 50/50 banners
+  - [ ] My rate against the official one, over time
 - [ ] Later: currency and planner, patch calendar, pack prices (the sheet's Main and Other tabs)
 
 ## FGO

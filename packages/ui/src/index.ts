@@ -6,10 +6,16 @@ export { BottomNav, FilterNavIcon, NavIcon, type BottomNavItem } from "./BottomN
 export { BottomSheet } from "./BottomSheet";
 export { CloseButton } from "./CloseButton";
 export { CustomSelect, type SelectOption } from "./CustomSelect";
+export { DateField, formatLocalDate, parseLocalDate } from "./DateField";
+export { Dialog } from "./Dialog";
+export { DANGER_BUTTON, FIELD, FIELD_HEADING, NUMBER_FIELD, PLAIN_BUTTON, PRIMARY_BUTTON } from "./fields";
 export { PullDownPanel } from "./PullDownPanel";
 export { Switch } from "./Switch";
+export { Tabs, type TabItem } from "./Tabs";
 export { ThumbHashImage } from "./ThumbHashImage";
 export { usePortal } from "./usePortal";
 export { EditButton } from "./EditButton";
 export { IconToggle } from "./IconToggle";
 export { lockScroll, useScrollLock } from "./scrollLock";
+export { Segmented } from "./Segmented";
+export { isTouch, useIsPhone } from "./useIsPhone";

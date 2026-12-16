@@ -8,6 +8,7 @@ import { useMemo, useState, useRef, useCallback, useEffect, useLayoutEffect, typ
 import { createPortal } from "react-dom";
 import { SelectSheet } from "./SelectSheet";
 import { usePortal } from "./usePortal";
+import { isTouch } from "./useIsPhone";
 
 export interface SelectOption<T = string> {
   key: T;
@@ -28,9 +29,6 @@ interface CustomSelectProps<T = string> {
   /** What it chooses, for screen readers (the placeholder otherwise). */
   label?: string;
 }
-
-/** Phones and tablets: the options in a sheet. */
-const isTouch = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
 const icon = "h-4 w-4 shrink-0";
 const ChevronDown = () => (

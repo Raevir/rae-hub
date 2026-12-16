@@ -46,6 +46,7 @@ export function ThumbHashImage({
           alt=""
           aria-hidden="true"
           draggable={false}
+          loading={props.loading}
           style={style}
           className={`pointer-events-none absolute inset-0 ${placeholderImageClassName}`}
         />

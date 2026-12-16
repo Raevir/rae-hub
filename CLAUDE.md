@@ -10,10 +10,15 @@ Before writing a UI component, hook or helper, look for one that already exists:
 
 1. `packages/*`: shared packages (`@reavir/<name>`), e.g. `@reavir/module-contract`.
 2. The hub's own `src/`.
-3. The other modules: `modules/calendar/src`, `modules/fgo/src`, `modules/example/src`.
+3. The other modules: `modules/calendar/src`, `modules/fgo/src`.
 
 If something fits, use it. If it almost fits, extend it (an optional prop) rather than writing a
 second one.
+
+Keep the same conventions across modules. Before introducing a new API, prop, helper, component,
+or implementation style, check the existing modules and reuse their established pattern or refactor them, the point is to have same style all across the board. If the
+same behavior already exists elsewhere, keep its naming and usage consistent instead of inventing
+a parallel one. This applies to all shared behavior, not only UI.
 
 The same action looks and behaves the same everywhere in the app: editing is always `EditButton`
 (as in both FGO and the calendar), a sheet from below is always `BottomSheet`, and so on. When a
@@ -38,6 +43,32 @@ before calling UI work done:
   purpose); a component whose layout depends on the room it has, not the screen, uses a container
   query (`@container`, `@3xl:`) rather than a screen breakpoint.
 
+## Nothing moves while it's being used
+
+Typing in a field, or picking something, never moves or resizes that field, the controls around it
+or the dialog, sheet or dropdown it's in. The content that changes does so below them.
+
+- A dialog or sheet with a search, or whose content changes while it's open: `tall` (on
+  `BottomSheet`, and on `Dialog`), which keeps its height whatever is in it. Or anchor it at
+  the top, so it only grows downwards (the calendar's task form).
+- A list filtered on a page: at least a screen tall with `min-h-dvh [overflow-anchor:none]`, so the
+  page doesn't shorten, nor scroll after a row that went, under a sticky search.
+- A count or status beside a field keeps the room of its longest text (FGO's `SearchCount`).
+- A message or value that comes and goes has its place kept, or goes on a line that's there anyway.
+- A dropdown keeps the height it opened with, and its field doesn't grow while it's open
+  (`CustomSelect` does both).
+
+Measure it rather than judge by eye, in every module the change touches (a shared component: FGO
+and the calendar): the field's `getBoundingClientRect()` before and after typing many, few and no
+matches, and after picking several; on the phone and on desktop; at the top of the page and
+scrolled down.
+
+## Dates in ISO
+
+A date typed or picked is always ISO, whatever the system's locale: `YYYY-MM-DD`, with the time
+`YYYY-MM-DD HH:mm` (24-hour). Use `DateField` from `@reavir/ui`, never `<input type="date">` or
+`datetime-local` on their own: browsers show those in the locale's format (12/16/2026).
+
 ## No hints in the UI
 
 The app has one user, who knows how everything in it works: no help text under controls, no
@@ -52,12 +83,18 @@ When a module needs something another module or the hub already has (a component
 button, bottom sheet, dialog, stepper or select; a hook; a helper), move it into a workspace
 package under `packages/` and have both import it, instead of copying it:
 
-- Shared React components and hooks: `packages/ui` (`@reavir/ui`): `BottomSheet`, `EditButton`,
+- Shared React components and hooks: `packages/ui` (`@reavir/ui`): `BottomSheet`, `BottomNav` (a module's
+  pages and main actions on phones: the bar at the bottom, icons only), `EditButton`,
   `CustomSelect` (the filter dropdowns, one or several choices, with search), `PullDownPanel`
   (desktop: the strip at the top whose chevron or F2 pulls down a module's controls and filters;
   phones put the same controls in a `BottomSheet`), `Switch` (an on/off setting: use it instead of
   a checkbox), `IconToggle` (the same on/off as an icon in a square, for a toolbar), `CloseButton`
-  (the × of a dialog, with `EditButton`'s square look), `usePortal`, `useScrollLock` / `lockScroll`, and the loading line: `ActivityBar` with its count (`track`, `trackedFetch`, `useAnyActivity`,
+  (the × of a dialog, with `EditButton`'s square look), `DateField` (a date, or with `withTime` a
+  date and time, always ISO), `Dialog` (desktop's dialog in the middle of
+  the screen; phones use `BottomSheet`), `Tabs` (a module's pages or a page's parts), `Segmented`
+  (a choice between a few options side by side; `compact` beside a label), `useIsPhone` / `isTouch`,
+  a form's look (`FIELD`, `NUMBER_FIELD`, `FIELD_HEADING`, and the buttons `PRIMARY_BUTTON`,
+  `PLAIN_BUTTON`, `DANGER_BUTTON`), `usePortal`, `useScrollLock` / `lockScroll`, and the loading line: `ActivityBar` with its count (`track`, `trackedFetch`, `useAnyActivity`,
   `useShownWhile`). The hub counts every request through its
   Supabase client and draws the line, so a module only needs `track()` for its other waits (e.g. a
   fetch to another site). Add to the package and export from `src/index.ts`.
@@ -67,8 +104,8 @@ package under `packages/` and have both import it, instead of copying it:
   (`src/styles.css`); the calendar's standalone page scans `packages/ui/src` (its `src/App.css`).
 - Move it, update every place that used the old copy, delete the copies, and list the module's use
   of the package in its `package.json` (`"@reavir/ui": "*"`); `npm install` in the hub links it.
-- Candidates seen but not moved yet: FGO's `src/ui/Dialog.tsx` and `Stepper.tsx`, the calendar's
-  modals, once another module needs one.
+- Candidates seen but not moved yet: FGO's `src/ui/Stepper.tsx`, the calendar's modals, once
+  another module needs one.
 
 Modules run only inside the hub's folder (their READMEs say so), so every module may import the
 hub's packages; a separate clone of a module's repository doesn't build on its own. (The calendar's
@@ -81,3 +118,9 @@ contract types are still a local copy, from before this: TODO.md, "Decisions", 1
   checks submodules out without a branch).
 - The FGO module's database lives in the hub's `supabase/migrations`; its game data comes from the
   sync (`npm run sync` in `modules/fgo`, see `scripts/sync-atlas.mjs`).
+
+## Command execution
+
+Run routine, non-destructive commands directly without asking for confirmation.
+This includes inspecting files, git status/diff, typechecks, tests, builds, and
+local validation. Ask only before destructive actions or external writes.

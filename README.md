@@ -28,7 +28,6 @@ packages/ui/               what the modules share (@reavir/ui): bottom sheet, ed
 modules/                   the modules' code: one folder per module (npm workspaces)
   calendar/                the calendar (submodule: calendar-app)
   fgo/                     FGO servants and progress (submodule: fgo-analytics)
-  example/                 a minimal module: the template for the others
 ```
 
 ## Running it
@@ -42,6 +41,12 @@ npm run dev                   # http://localhost:1430
 
 Other commands: `npm run build`, `npm run typecheck`, `npm test`, `npm run deploy` (build and
 upload to Cloudflare from this PC).
+
+## The version
+
+The start screen shows `package.json`'s version, the commit and when it was built; the desktop app takes its
+version from there too. Before a deploy with something new in it: `npm version minor
+--no-git-tag-version` (`patch` for only fixes), and commit it.
 
 ## Desktop app (Windows)
 
@@ -68,7 +73,7 @@ The JavaScript and Rust halves of each Tauri plugin must be on the same minor ve
 
 ## What a module is
 
-A package with two entry points (see `modules/example`):
+A package with two entry points (see `modules/fgo`):
 
 - `<package>/manifest`: id, name, icon, colour and the contract version it was made for. The hub
   reads it on start, for the start screen and navigation.

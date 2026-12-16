@@ -3,12 +3,24 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { execSync } from "node:child_process";
+import { version } from "./package.json";
 
 // Set by the Tauri CLI when the desktop app runs on another device (e.g. a phone) in development.
 // (`process` is typed through vitest/config above, which brings Node's types.)
 const tauriDevHost = process.env.TAURI_DEV_HOST;
 
+/** The commit it's built from, for the start screen; "" where Git can't tell. */
+function commit() {
+  try { return execSync("git rev-parse --short=7 HEAD", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; }
+}
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __APP_COMMIT__: JSON.stringify(commit()),
+    __APP_BUILT__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     react(),
     tailwindcss(),

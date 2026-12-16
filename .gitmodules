@@ -4,3 +4,6 @@
 [submodule "modules/fgo"]
 	path = modules/fgo
 	url = https://gitlab.com/Reavir/fgo-analytics.git
+[submodule "modules/pulls"]
+	path = modules/pulls
+	url = https://gitlab.com/Reavir/gacha-pulls.git

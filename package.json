@@ -23,6 +23,7 @@
     "@reavir/calendar": "*",
     "@reavir/fgo": "*",
     "@reavir/module-contract": "*",
+    "@reavir/pulls": "*",
     "@reavir/ui": "*",
     "@supabase/supabase-js": "^2.120.0",
     "@tauri-apps/api": "^2",

@@ -5,10 +5,12 @@
 import type { HubModule } from "@reavir/module-contract";
 import { manifest as calendar } from "@reavir/calendar/manifest";
 import { manifest as fgo } from "@reavir/fgo/manifest";
+import { manifest as pulls } from "@reavir/pulls/manifest";
 
 export const modules: HubModule[] = [
   { ...calendar, load: () => import("@reavir/calendar") },
   { ...fgo, load: () => import("@reavir/fgo") },
+  { ...pulls, load: () => import("@reavir/pulls") },
 ];
 
 export function findModule(id: string): HubModule | null {

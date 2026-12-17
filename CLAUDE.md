@@ -24,6 +24,13 @@ The same action looks and behaves the same everywhere in the app: editing is alw
 (as in both FGO and the calendar), a sheet from below is always `BottomSheet`, and so on. When a
 module draws its own version of something the app already has, replace it with the shared one.
 
+The same goes for values. A value used in more than one place (a number, a setting, a set of
+rules) gets one name, with a comment saying what it is and where it comes from, and every place
+uses the name; a value used once stays where it's used. When a second place needs a value
+that's written inline, name it then and use the name in both. Pulls' banner rules are the
+example: `HOYO_CHARACTER`, `KURO`, `NTE_BOARD` and the others in `games.ts` hold what a game's
+banners share, and each banner's line keeps only its own numbers.
+
 ## Phone and desktop
 
 Every screen must look and work well on both an iPhone 14 Pro and a desktop browser. Check both

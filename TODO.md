@@ -30,9 +30,12 @@ sheet's data imported once from its backup (`../gacha-sheet-backup`, the sheet i
         then sets it back to 0 (guaranteed after a lost 50/50)
   - [x] Change and delete a pull (`EditButton` on its row; Undo in the toast), the progress by hand
   - [ ] Changing the last pull's 50/50 doesn't change the guarantee: set it by hand for now
+  - [x] Featured counts (Endfield's 120 on each banner, Silver Palace's 100 and 80) and Genshin's
+        Capturing Radiance (its counter from the outcomes since 5.0, the "Radiance" outcome), worked
+        out from the rows (`featured.ts`); the chances of the featured one beside the top rarity's
   - [ ] Filters (`PullDownPanel` on desktop, `BottomSheet` on phones: outcome, year), once the
         lists are long enough to want them
-  - [ ] Phones: `BottomNav`? The games are tabs at the top for now (seven don't fit as icons)
+  - [x] Phones: the games are icon tabs at the top, in one row slid sideways (`Tabs`)
 - [ ] Chart library check (Recharts vs uPlot, on the Arknights history; production build, 4× CPU
       throttle), else simple SVG; then the charts:
   - [ ] Pulls per month (the Pull Chart tab), per game and all together

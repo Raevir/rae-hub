@@ -12,6 +12,7 @@ export { DANGER_BUTTON, FIELD, FIELD_HEADING, NUMBER_FIELD, PLAIN_BUTTON, PRIMAR
 export { PullDownPanel } from "./PullDownPanel";
 export { Switch } from "./Switch";
 export { Tabs, type TabItem } from "./Tabs";
+export { useDragScroll } from "./useDragScroll";
 export { ThumbHashImage } from "./ThumbHashImage";
 export { usePortal } from "./usePortal";
 export { EditButton } from "./EditButton";

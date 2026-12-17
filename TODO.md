@@ -5,7 +5,7 @@ Open work first; below it, what was decided and done, in short (the details are 
 ## Pulls
 
 A module (`modules/pulls`, repository gacha-pulls) replacing the Google Sheet of my top-rarity
-pulls: Genshin, HSR (collab banners too), ZZZ, WuWa, Endfield, Arknights. Pulls added by hand; the
+pulls: Genshin, HSR (collab banners too), ZZZ, WuWa, Endfield, Arknights, NTE, Silver Palace. Pulls added by hand; the
 sheet's data imported once from its backup (`../gacha-sheet-backup`, the sheet itself is private).
 
 - [x] Skeleton, tables (`*_pulls.sql`, applied), game rules, stats checked against the sheet's own

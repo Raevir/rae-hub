@@ -22,10 +22,11 @@ sheet's data imported once from its backup (`../gacha-sheet-backup`, the sheet i
       Imported 305 units with icons, 506 of the 599 pulls linked (`npm run import-units`)
 - [ ] The 54 names the import didn't find (typos, my short names, Arknights alters and CN-only
       operators): from each pull's form (Find), my name and the source's side by side
-- [x] Overview: a card per game, opening its page; checked on the phone and desktop
+- [x] Overview: a card per game, opening its page; checked on the phone and desktop. Only the
+      limited character banner counted, grouped: pity now, pulls, luck, 50/50s
 - [x] Game pages (`/m/pulls/<game>`, `/<game>/<banner>`): games and banners as tabs (`Tabs`), the
-      pity now and the guarantee, the banner's numbers, its history newest first (two columns on
-      a 2560 screen)
+      pity now and the guarantee, the banner's numbers, its history newest first (one column
+      at every width)
   - [x] Add a pull (`Add a pull` at the top; `Dialog` / `BottomSheet`): starts from the progress,
         then sets it back to 0 (guaranteed after a lost 50/50)
   - [x] Change and delete a pull (`EditButton` on its row; Undo in the toast), the progress by hand

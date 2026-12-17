@@ -22,6 +22,11 @@ interface DialogProps {
   headerAction?: ReactNode;
   /** Shown in the top bar instead of the title (which still names the dialog), e.g. both names. */
   heading?: ReactNode;
+  /**
+   * A bar at the bottom, below the content (which scrolls above it): a form's buttons, in a row.
+   * In a `tall` one, at the dialog's bottom whatever the content's height.
+   */
+  footer?: ReactNode;
 }
 
 const HEIGHT = {
@@ -31,7 +36,7 @@ const HEIGHT = {
   normalTall: "h-[min(92dvh,48rem)]",
 };
 
-export function Dialog({ title, onClose, children, wide = false, tall = false, headerAction, heading }: DialogProps) {
+export function Dialog({ title, onClose, children, wide = false, tall = false, headerAction, heading, footer }: DialogProps) {
   useScrollLock();
 
   useEffect(() => {
@@ -57,7 +62,10 @@ export function Dialog({ title, onClose, children, wide = false, tall = false, h
           <CloseButton onClick={onClose} />
         </div>
         {/* From 1920px wide (a 2560 screen), the wide one's contents a size up: its text is sized for 1440. */}
-        <div className={`overflow-y-auto overscroll-contain ${tall ? "[scrollbar-gutter:stable]" : ""} ${wide ? "min-[120rem]:[zoom:1.15]" : ""}`}>{children}</div>
+        <div className={`overflow-y-auto overscroll-contain ${tall ? "flex-1 [scrollbar-gutter:stable]" : ""} ${wide ? "min-[120rem]:[zoom:1.15]" : ""}`}>{children}</div>
+        {footer && (
+          <div className={`flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 px-6 py-3 ${wide ? "min-[120rem]:[zoom:1.15]" : ""}`}>{footer}</div>
+        )}
       </div>
     </div>,
     document.body,

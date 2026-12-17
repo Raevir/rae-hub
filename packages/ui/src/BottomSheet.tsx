@@ -22,6 +22,11 @@ interface BottomSheetProps {
   tall?: boolean;
   /** Above dialogs too (a field's options, opened from one). */
   onTop?: boolean;
+  /**
+   * A bar at the bottom, below the content (which scrolls above it), above the home indicator or
+   * the keyboard: a form's buttons, in a row. As Dialog's.
+   */
+  footer?: WithClose;
 }
 
 /** The open sheets, the latest last: Escape closes only that one. */
@@ -92,7 +97,7 @@ function keepsTouch(target: EventTarget | null, scroller: HTMLElement): boolean 
  * drags it; its content does too when a touch starts with it scrolled to the top, and otherwise
  * scrolls. The page behind doesn't scroll while it's open.
  */
-export function BottomSheet({ title, onClose, children, headerAction, heading, tall = false, onTop = false }: BottomSheetProps) {
+export function BottomSheet({ title, onClose, children, headerAction, heading, tall = false, onTop = false, footer }: BottomSheetProps) {
   const aboveKeyboard = useAboveKeyboard(tall);
   const [shown, setShown] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -275,7 +280,10 @@ export function BottomSheet({ title, onClose, children, headerAction, heading, t
         {/* min-h-0: allowed to shrink below its content, so it scrolls inside the sheet's height instead
             of pushing the sheet's bottom off the screen (iOS Safari doesn't shrink it without). flex-1:
             down to the sheet's bottom, so a tall one drags by its empty part too. */}
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">{typeof children === "function" ? children(close) : children}</div>
+        <div ref={scrollRef} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 ${footer ? "pb-4" : "pb-8"}`}>{typeof children === "function" ? children(close) : children}</div>
+        {footer && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 px-4 py-3">{typeof footer === "function" ? footer(close) : footer}</div>
+        )}
       </div>
     </div>,
     document.body,

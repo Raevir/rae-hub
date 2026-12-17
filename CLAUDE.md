@@ -43,6 +43,25 @@ before calling UI work done:
   purpose); a component whose layout depends on the room it has, not the screen, uses a container
   query (`@container`, `@3xl:`) rather than a screen breakpoint.
 
+## Sizes: as FGO's
+
+Every module is sized as FGO's pages (`modules/fgo`), not smaller: put a new or changed page beside
+FGO's at 1440 and at 2560 and match it. Desktop doesn't mean a step smaller than phones; from `2xl`
+things grow, so a 2560 screen isn't a 1440 page with more empty room.
+
+- Text: `text-sm sm:text-base`, a row's second line too (`text-xs sm:text-base`, FGO's bond rows);
+  `text-xs sm:text-sm` only for chips and small counts.
+- Headings over fields, groups and tiles: `FIELD_HEADING`.
+- A number in a tile: `text-2xl 2xl:text-3xl`, its label uppercase as `FIELD_HEADING`, the tile
+  `px-3 py-2` (FGO's party numbers, Pulls' `Stat`); the number that matters most a size up.
+- A face or icon in a list row follows the screen's width: `size-[clamp(3rem,3.4vw,5rem)]`
+  (48px on phones, about 49 at 1440, 80 at 2560; FGO's `FACE_SIZE`).
+- A button in a row or a card's header: a bordered square, 44px on phones and 36 to 40 from `sm`
+  (`EditButton look="square"`, `IconToggle`, FGO's row buttons), not a bare small icon.
+- Cards and panels: `p-4`, `2xl:p-5`. A side column beside a list: about `26rem` from `xl`,
+  `30rem` to `32rem` from `2xl` (FGO's bond page, Pulls' game page).
+- A wide dialog's content is zoomed 1.15× from 1920px (`Dialog wide`).
+
 ## Nothing moves while it's being used
 
 Typing in a field, or picking something, never moves or resizes that field, the controls around it

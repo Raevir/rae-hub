@@ -36,6 +36,10 @@ if (dirty) {
 }
 run("git pull --ff-only");
 run("git submodule update --init --recursive");
+// Each module back on `main`, moved up to the commit the hub records ($sha1, set by foreach): the
+// update leaves them without a branch, and their `main` behind. Only a fast-forward: a `main` with
+// commits the hub doesn't have stops here.
+run(`git submodule foreach --quiet "git switch -q main && git merge -q --ff-only $sha1"`);
 
 // 2. npm install, only when a package.json or the lockfile changed since the last one.
 function manifestHash() {

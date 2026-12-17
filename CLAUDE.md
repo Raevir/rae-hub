@@ -68,6 +68,7 @@ scrolled down.
 A date typed or picked is always ISO, whatever the system's locale: `YYYY-MM-DD`, with the time
 `YYYY-MM-DD HH:mm` (24-hour). Use `DateField` from `@reavir/ui`, never `<input type="date">` or
 `datetime-local` on their own: browsers show those in the locale's format (12/16/2026).
+Dates shown as text keep their written-out style ("2 Dec 2026", "Due Dec 21, 03:00"): only fields are ISO.
 
 ## No hints in the UI
 

@@ -29,7 +29,7 @@ sheet's data imported once from its backup (`../gacha-sheet-backup`, the sheet i
   - [x] Add a pull (`Add a pull` at the top; `Dialog` / `BottomSheet`): starts from the progress,
         then sets it back to 0 (guaranteed after a lost 50/50)
   - [x] Change and delete a pull (`EditButton` on its row; Undo in the toast), the progress by hand
-  - [ ] Changing the last pull's 50/50 doesn't change the guarantee: set it by hand for now
+  - [x] Changing the newest pull's 50/50 changes the guarantee, as adding it does
   - [x] Featured counts (Endfield's 120 on each banner, Silver Palace's 100 and 80) and Genshin's
         Capturing Radiance (its counter from the outcomes since 5.0, the "Radiance" outcome), worked
         out from the rows (`featured.ts`); the chances of the featured one beside the top rarity's
@@ -76,3 +76,46 @@ elsewhere.
       terms; stored with the data instead of parsed on every render.
 - [ ] Meanings in a tap-friendly popover instead of `title` (which phones don't show).
 
+
+## MCP server
+
+One server for the whole hub, so Claude (desktop, phone, Claude Code) can read and write the
+modules' data: no chat in the hub, the Claude apps are the chat. It reuses each module's own logic,
+so its answers match the app's.
+
+- One Supabase Edge Function, `supabase/functions/mcp` (beside `tick` and `announce-update`), added
+  once as a connector in Claude. The official MCP TypeScript SDK, Streamable HTTP transport
+- Each module owns its tools in its own repository (`modules/<module>/mcp/tools.ts`, a list of
+  tools, as each exports its `manifest`); the function only collects them
+- As me, never as admin: each request's sign-in makes its Supabase client, so Row Level Security
+  limits it to my rows. Never the service role. Sign-in: OAuth through Supabase Auth for the
+  Claude apps (check it on our plan first), or a personal token for Claude Code alone
+- Writes return what changed and what was there before (so "undo that" works); deletes are
+  separate tools marked destructive; dates in and out as `YYYY-MM-DD HH:mm` in `settings.timezone`
+- The Atlas sync stays a script, and reminders and repeats stay with `tick`
+
+Decisions open: OAuth from the start or a token first; all writes or reads only to begin with;
+tools in each module's repository (my pick) or one `packages/mcp`.
+
+- [ ] Groundwork: split Pulls' `games.ts` into rules (data) and icons (UI), so it loads outside
+      the browser; the calendar's `api/tasks.ts` takes a client passed in, as FGO's and Pulls' do;
+      the function's skeleton with sign-in, and `hub_modules`. Checked in Claude Code with a
+      token, then in the Claude app with OAuth
+- [ ] Pulls: `pulls_games` (rules), `pulls_status` (pity, guarantee, 4★ counts, the chances:
+      `outlook`), `pulls_add` (as quick add: `batch.ts`), `pulls_record_top` (name matched in the
+      game's catalog, `findUnits`; pity resets as in the add-pull step), `pulls_set_progress` (as
+      `ProgressSheet`), `pulls_history` (`listPulls`), `pulls_stats` (`summarize`), `pulls_edit` /
+      `pulls_delete`. A new unit is saved without its icon and the app makes it on the next visit
+      (the server has no canvas)
+- [ ] Calendar: `calendar_tasks` (range, upcoming, overdue; `lib/search`), `calendar_create_task`
+      (`_shared/recurrenceRules`), `calendar_update_task` / `calendar_complete_task`,
+      `calendar_delete_task`, `calendar_categories` / `calendar_genres` (and a new genre with its
+      icon from a URL), `calendar_next_occurrence` (`previewNextTask`)
+- [ ] FGO, reading first: `fgo_servants` (`listServants`, my name edits, `filter.ts`),
+      `fgo_servant` (skills and NP with numbers, `applyTextEdits`), `fgo_roster` (`bond/check`),
+      `fgo_best_bond_party` (`bestParties`, `bond/party.ts` runs on the server as is),
+      `fgo_bond_gain`, `fgo_updates` (and mark reviewed); then `fgo_update_owned`, `fgo_parties`
+- [ ] `hub_today`: tasks due or overdue, each game's pity (soft pity, a guarantee), FGO updates to
+      review; once the modules have tools
+- [ ] Tests: each handler with vitest against a local Supabase (`supabase start`, the same RLS),
+      then the MCP Inspector and the Claude app

@@ -6,7 +6,7 @@
 // (too small to tap; they're unticked in the sheet) and no text field inside for iOS to focus.
 import { useMemo, useState, useRef, useCallback, useEffect, useLayoutEffect, type KeyboardEvent, type ChangeEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { SelectSheet } from "./SelectSheet";
+import { SEARCH_FROM, SelectSheet } from "./SelectSheet";
 import { usePortal } from "./usePortal";
 import { isTouch } from "./useIsPhone";
 
@@ -28,6 +28,8 @@ interface CustomSelectProps<T = string> {
   multiple?: boolean;
   /** What it chooses, for screen readers (the placeholder otherwise). */
   label?: string;
+  /** Small, for a toolbar: as wide as its text, as tall as the buttons beside it (as Segmented's `compact`). One choice only. */
+  compact?: boolean;
 }
 
 const icon = "h-4 w-4 shrink-0";
@@ -50,6 +52,7 @@ export function CustomSelect<T = string>({
   className = "",
   multiple = false,
   label,
+  compact = false,
 }: CustomSelectProps<T>) {
   const [query, setQuery] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
@@ -178,11 +181,13 @@ export function CustomSelect<T = string>({
   const handleInputFocus = () => { if (!keepClosedRef.current) openPortal(); };
 
   return (
-    <div ref={wrapperRef} className={`relative w-full ${className}`}>
+    <div ref={wrapperRef} className={`relative ${compact ? "" : "w-full"} ${className}`}>
       <div
         ref={fieldRef}
         style={fieldHeight === null ? undefined : { height: fieldHeight, overflow: "clip" }}
-        className={`relative w-full ${multiple && !touch ? "min-h-12" : "h-12"} cursor-default rounded-lg border border-gray-600 bg-gray-800 py-2 pr-10 pl-3 text-left text-gray-100 focus-within:ring-2 focus-within:ring-amber-500 focus:outline-none sm:text-base`}
+        className={`relative w-full cursor-default text-left text-gray-100 focus-within:ring-2 focus-within:ring-amber-500 focus:outline-none ${compact
+          ? "h-11 rounded-xl bg-white/[0.05] py-1 pr-9 pl-3 ring-1 ring-white/[0.1] transition-colors hover:bg-white/[0.08] sm:h-9"
+          : `${multiple && !touch ? "min-h-12" : "h-12"} rounded-lg border border-gray-600 bg-gray-800 py-2 pr-10 pl-3 sm:text-base`}`}
         {...(touch ? {
           role: "button",
           tabIndex: 0,
@@ -235,7 +240,7 @@ export function CustomSelect<T = string>({
           <span className="flex h-full items-center gap-2">
             {selectedOptions[0]?.icon && <img src={selectedOptions[0].icon} alt="" loading="lazy" className="h-7 w-7 shrink-0" />}
             {selectedOptions[0]?.content ?? (
-              <span className="block self-center truncate text-base text-gray-300">
+              <span className={`block self-center truncate ${compact ? "text-sm text-gray-100 sm:text-base" : "text-base text-gray-300"}`}>
                 {selectedOptions[0]?.name || placeholder}
               </span>
             )}
@@ -285,7 +290,8 @@ export function CustomSelect<T = string>({
           aria-multiselectable={multiple || undefined}
           className="max-h-[min(24rem,var(--portal-room,24rem))] overflow-auto overscroll-contain rounded-lg bg-gray-800 pb-1 shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-base"
         >
-        <div className="sticky top-0 z-11 border-b border-gray-700 bg-gray-800 p-2">
+        {/* A few options need no search box (as SelectSheet); typing still finds one. */}
+        {options.length >= SEARCH_FROM && <div className="sticky top-0 z-11 border-b border-gray-700 bg-gray-800 p-2">
           <input
             ref={portalInputRef}
             type="text"
@@ -296,7 +302,7 @@ export function CustomSelect<T = string>({
             placeholder="Search..."
             autoComplete="off"
           />
-        </div>
+        </div>}
         {filteredOptions.length === 0 ? (
           <div className="px-4 py-3 text-sm text-gray-300 sm:text-base">No results</div>
         ) : (

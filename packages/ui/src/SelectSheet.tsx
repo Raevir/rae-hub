@@ -6,8 +6,8 @@ import { useMemo, useRef, useState } from "react";
 import { BottomSheet } from "./BottomSheet";
 import type { SelectOption } from "./CustomSelect";
 
-/** From this many options on there's a search, and the sheet takes the screen's height. */
-const SEARCH_FROM = 10;
+/** From this many options on there's a search (here and in CustomSelect's dropdown), and the sheet takes the screen's height. */
+export const SEARCH_FROM = 10;
 
 interface SelectSheetProps<T> {
   title: string;

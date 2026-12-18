@@ -8,51 +8,33 @@ A module (`modules/pulls`, repository gacha-pulls) replacing the Google Sheet of
 pulls: Genshin, HSR (collab banners too), ZZZ, WuWa, Endfield, Arknights, NTE, Silver Palace. Pulls added by hand; the
 sheet's data imported once from its backup (`../gacha-sheet-backup`, the sheet itself is private).
 
-- [x] Skeleton, tables (`*_pulls.sql`, applied), game rules, stats checked against the sheet's own
-      totals; registered in the hub, own repository pushed
-- [x] Import the sheet: 599 pulls, 19 progress rows (matches its Main tab and Pull Chart; HSR's
-      Main row counts the collab 5★s but not their pulls, so its 4,459 is the sheet's slip: its HSR
-      tab says 4,556). Endfield's pity is its Total − 1, as the other games count it
-- [ ] Dates for the two undated last rows (WuWa Lily, HSR "Aha"): set them from their rows' edit
-      button now; Arknights has none at all, so it stays out of the charts over time (or dates by
-      banner, from the wiki?)
-- [x] Soft and hard pity per banner (`games.ts`, the players' measures where the games don't
-      publish them), Endfield's rules and rates; the bars coloured by them (`pityZone`)
-- [x] Units and their icons (`*_pulls_units.sql`, applied; `src/sources.ts`): only the ones pulled.
-      Imported 305 units with icons, 506 of the 599 pulls linked (`npm run import-units`)
-- [ ] The 54 names the import didn't find (typos, my short names, Arknights alters and CN-only
-      operators): from each pull's form (Find), my name and the source's side by side
-- [x] Overview: a card per game, opening its page; checked on the phone and desktop. Only the
-      limited character banner counted, grouped: pity now, pulls, luck, 50/50s
-- [x] Game pages (`/m/pulls/<game>`, `/<game>/<banner>`): games and banners as tabs (`Tabs`), the
-      pity now and the guarantee, the banner's numbers, its history newest first (one column
-      at every width)
-  - [x] Add a pull (`Add a pull` at the top; `Dialog` / `BottomSheet`): starts from the progress,
-        then sets it back to 0 (guaranteed after a lost 50/50)
-  - [x] Change and delete a pull (`EditButton` on its row; Undo in the toast), the progress by hand
-  - [x] Changing the newest pull's 50/50 changes the guarantee, as adding it does
-  - [x] Featured counts (Endfield's 120 on each banner, Silver Palace's 100 and 80) and Genshin's
-        Capturing Radiance (its counter from the outcomes since 5.0, the "Radiance" outcome), worked
-        out from the rows (`featured.ts`); the chances of the featured one beside the top rarity's
-  - [ ] Filters (`PullDownPanel` on desktop, `BottomSheet` on phones: outcome, year), once the
-        lists are long enough to want them
-  - [x] Phones: the games are icon tabs at the top, in one row slid sideways (`Tabs`)
-- [ ] Chart library check (Recharts vs uPlot, on the Arknights history; production build, 4× CPU
-      throttle), else simple SVG; then the charts:
-  - [ ] Pulls per month (the Pull Chart tab), per game and all together
-  - [ ] Pity spread: how many came at each pity, soft pity visible
-  - [ ] Win/loss runs on the 50/50 banners
-  - [ ] My rate against the official one, over time
-- [ ] Later: currency and planner, patch calendar, pack prices (the sheet's Main and Other tabs)
+- [ ] [Manual] MArknights elusine name
+- [ ] Arknights' standard rows have no dates, so their banner has no per-month or rate chart. Their
+      names are the featured operators, mostly featured more than once, so a name doesn't give a date
+- [ ] Fetch each game's banner and store the images and the data the same way a character is stored. Only Arknights' limited banners are in so far; a pull without a date already
+      takes its banner's start from these lists (`bannerDates.ts`)
+- [ ] Then: banners picked in a pull's form the way a unit is (UnitPicker), from these lists;
+      Endfield's featured count and carry-over following the picked banner; the banner's picture
+      in the history
+- [ ] [Manual] A sharper Silver Palace icon (`src/assets/games/silverpalace.webp`, also the calendar's
+      genre icon): the only one found, the official site's apple-touch-icon.png, is 180px and blurry
+      itself. Its App Store or Google Play icon (512px or more) would do; neither store could be
+      reached from here (a certificate error)
+- [x] Currency and planner (the sheet's Main and Other tabs): a Planner tab after a game's banners
+      (`Planner.tsx`): what I hold, my income, and by a date the pulls, the chances of the top
+      rarity and the featured one, and the day it's sure. Currencies in `src/currencies.ts`, their
+      pictures from `scripts/currency-icons.mjs`; saved in `pulls_wallets`
+- [ ] [Manual] The planner's gaps (`src/currencies.ts`): Endfield's currency names (Oroberyl,
+      Origeometry, Chartered HH Permit) unchecked and its pictures missing; NTE's premium currency
+      and ticket unknown (Annulith only); Silver Palace has no currency at all, so no planner; the
+      income of HSR, ZZZ and WuWa is only daily missions and the monthly card, Endfield's and
+      NTE's is empty (Genshin's and Arknights' are the sheet's)
+- [ ] After banners: the patch calendar (each game's versions and phases: the planner's dates).
+      It fills `src/versions.ts`, empty so far: income that comes each version (Battle Pass,
+      Special Program) isn't counted until then
+- [ ] Later: pack prices (the sheet's Main tab: each pack's price and currency per USD and PLN)
 
 ## FGO
-
-### UI
-
-#### Party Page
-- [ ] Thumb hash when dragging fix
-- [ ] Verify if the CE portrait crop-out is correct
-
 ### Translations
 
 Japanese comes from Atlas Academy's JP data; English content arrives on the English (NA) servers

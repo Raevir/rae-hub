@@ -53,8 +53,8 @@ elsewhere.
       shown over Atlas's. Left: `machine`, and effect text for JP-only content (`detail_en` is
       official only, so it shows in Japanese unless corrected by hand). Buff names Atlas has no
       English for show in Japanese in the values (白馬の王子).
-- [ ] Machine translation (December 2026: decided): of Japan-only skills' and Noble Phantasms'
-      names and texts, servants' names, buff names in the values and NP types. Done once outside
+- [x] Machine translation (December 2026: decided): of Japan-only skills', Noble Phantasms' and
+      bond CEs' names and texts, servants' names, buff names in the values and NP types. Done once outside
       the app, in Claude Code, with the official JP–NA pairs as glossary and examples (free: no
       service, no key); kept in `modules/fgo/src/data/translations.json`, the Japanese each was made
       from beside it (a changed text shows in Japanese until translated again). Official English and
@@ -62,8 +62,10 @@ elsewhere.
       `npm run untranslated` (in modules/fgo) lists what's new, then ask Claude Code to translate it.
       Each text keeps the Japanese text's parts (＋ ＆) and duration brackets, so its numbers go in
       (checked by `src/i18n/translations.test.ts`). Done (December 2026): 406 skills, 77 NPs, 5
-      servants, 71 buff names, 23 NP types. Left: CEs (23 names, 54 texts in `fgo_ces`, shown in
-      Japanese as a bond CE or in effects), the same way once the script lists them
+      servants, 54 bond CEs, 71 buff names, 23 NP types.
+- [ ] Check the machine translations that are guesses (wordplay, rare words, names with no
+      official English): `npm run guesses` (in modules/fgo) lists them with what to check; take a
+      guess's `guess` and `note` out of `translations.json` once checked (62 in December 2026)
 - [ ] Maybe: build effect text from Atlas's structured functions and buffs (exact values for
       every level, no translation), one template per buff type. A start: the values are read from
       them now, with English labels from Atlas's buff names.

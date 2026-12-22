@@ -53,16 +53,25 @@ elsewhere.
       shown over Atlas's. Left: `machine`, and effect text for JP-only content (`detail_en` is
       official only, so it shows in Japanese unless corrected by hand). Buff names Atlas has no
       English for show in Japanese in the values (白馬の王子).
-- [ ] Machine translation of effect text, done once at import and stored: an LLM (Claude) given a
-      glossary and examples built from the official JP–NA pairs already released, so wording
-      matches the game's. DeepL with a glossary is the alternative.
+- [ ] Machine translation (December 2026: decided): of Japan-only skills' and Noble Phantasms'
+      names and texts, servants' names, buff names in the values and NP types. Done once outside
+      the app, in Claude Code, with the official JP–NA pairs as glossary and examples (free: no
+      service, no key); kept in `modules/fgo/src/data/translations.json`, the Japanese each was made
+      from beside it (a changed text shows in Japanese until translated again). Official English and
+      my corrections come first; the sheet marks machine English with an "MT" chip. After an update:
+      `npm run untranslated` (in modules/fgo) lists what's new, then ask Claude Code to translate it.
+      Each text keeps the Japanese text's parts (＋ ＆) and duration brackets, so its numbers go in
+      (checked by `src/i18n/translations.test.ts`). Done (December 2026): 406 skills, 77 NPs, 5
+      servants, 71 buff names, 23 NP types. Left: CEs (23 names, 54 texts in `fgo_ces`, shown in
+      Japanese as a bond CE or in effects), the same way once the script lists them
 - [ ] Maybe: build effect text from Atlas's structured functions and buffs (exact values for
       every level, no translation), one template per buff type. A start: the values are read from
       them now, with English labels from Atlas's buff names.
 - [ ] Furigana generated at sync time (kuromoji / Sudachi for readings, JMdict for meanings), with
       the hand-made dictionary (744 entries, about 57% of the kanji used) kept as overrides for game
       terms; stored with the data instead of parsed on every render.
-- [ ] Meanings in a tap-friendly popover instead of `title` (which phones don't show).
+- [ ] Meanings in a tap-friendly popover instead of `title` (which phones don't show): next, with
+      the translations.
 
 
 ## MCP server

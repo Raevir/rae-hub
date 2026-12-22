@@ -1,8 +1,8 @@
 // A floating panel under (or above) its trigger, drawn in a portal so a scrolling list or a sheet
 // doesn't clip it: a dropdown's options. It follows the trigger while the page (or a sheet, or a
 // panel) scrolls, and closes when the trigger scrolls out of sight; scrolling inside the panel
-// leaves it where it is. Closed by a click outside it or Escape. Moved here from the calendar
-// (CLAUDE.md, "Shared code goes into a package").
+// leaves it where it is. Closed by a click outside it, Escape, or its trigger made inert (a panel
+// folded up). Moved here from the calendar (CLAUDE.md, "Shared code goes into a package").
 //
 // The hook keeps the state and the position; the caller draws the panel with createPortal and
 // `panelProps` (so the panel is the same element from render to render: its scroll, and the focus
@@ -47,8 +47,8 @@ export function usePortal({ wrapperRef, zIndex = 99999 }: UsePortalOptions) {
     const rect = trigger.getBoundingClientRect();
     // The visible height: on phones, what the on-screen keyboard leaves.
     const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-    // Scrolled out of sight, or hidden (a closed panel): nothing to hang under.
-    if (rect.bottom < 0 || rect.top > viewportHeight || (rect.width === 0 && rect.height === 0)) {
+    // Scrolled out of sight, or hidden (a closed panel, or one folded up: inert): nothing to hang under.
+    if (rect.bottom < 0 || rect.top > viewportHeight || (rect.width === 0 && rect.height === 0) || trigger.closest("[inert]")) {
       setIsPortalOpen(false);
       return;
     }
@@ -97,6 +97,17 @@ export function usePortal({ wrapperRef, zIndex = 99999 }: UsePortalOptions) {
       window.visualViewport?.removeEventListener("scroll", schedule);
     };
   }, [isPortalOpen, updatePortalPosition]);
+
+  // The trigger made inert while open closes it at once: a panel it's in folding up by a key, with
+  // no press outside (PullDownPanel's F2), where the trigger is only clipped, not gone.
+  useEffect(() => {
+    if (!isPortalOpen) return;
+    const observer = new MutationObserver(() => {
+      if (wrapperRef.current?.closest("[inert]")) setIsPortalOpen(false);
+    });
+    observer.observe(document.body, { attributes: true, attributeFilter: ["inert"], subtree: true });
+    return () => observer.disconnect();
+  }, [isPortalOpen, wrapperRef]);
 
   // A press outside the trigger and the panel, or Escape, closes it.
   useEffect(() => {

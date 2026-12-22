@@ -20,12 +20,12 @@ sheet's data imported once from its backup (`../gacha-sheet-backup`, the sheet i
       genre icon, `silverpalace-2.webp`): from its 512px app icon
 - [x] Currency and planner (the sheet's Main and Other tabs): a Planner tab after a game's banners
       (`Planner.tsx`): what I hold, my income, and by a date the pulls, the chances of the top
-      rarity and the featured one, and the day it's sure. Currencies in `src/currencies.ts`, their
+      rarity and the featured one, and the day it's sure. Currencies in `src/games/currencies.ts`, their
       pictures from `scripts/currency-icons.mjs`; saved in `pulls_wallets`
 - [x] The planner's banners: Character, Weapon or Both (the character, then the weapon); the weapon
       banner's own ticket and the standard one held (`weapon_tickets`, `standard_tickets`); the
       pulls the middle rarity's duplicates bring back estimated (`games.ts`, `exchange`)
-- [ ] [Manual] The planner's gaps (`src/currencies.ts`, `src/games.ts`): NTE's premium currency and
+- [ ] [Manual] The planner's gaps (`src/games/currencies.ts`, `src/games/games.ts`): NTE's premium currency and
       tickets unknown (Annulith only), and whether its Arcs are bought with Annulith (its weapon
       banner isn't planned); Endfield's weapon banner isn't planned (Arsenal Tickets, not
       Oroberyl) and its standard ticket is unknown; Arknights' standard ticket; the exchange of
@@ -35,7 +35,7 @@ sheet's data imported once from its backup (`../gacha-sheet-backup`, the sheet i
       guides'; the income of HSR, ZZZ and WuWa is only daily missions and the monthly card,
       Endfield's, NTE's and Silver Palace's is empty (Genshin's and Arknights' are the sheet's)
 - [ ] After banners: the patch calendar (each game's versions and phases: the planner's dates).
-      It fills `src/versions.ts`, empty so far: income that comes each version (Battle Pass,
+      It fills `src/games/versions.ts`, empty so far: income that comes each version (Battle Pass,
       Special Program) isn't counted until then
 - [ ] Later: pack prices (the sheet's Main tab: each pack's price and currency per USD and PLN)
 

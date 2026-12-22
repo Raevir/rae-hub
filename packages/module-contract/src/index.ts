@@ -6,7 +6,13 @@
 // A module package exports two entry points:
 //   "<package>/manifest"  the ModuleManifest: small, read when the hub starts (start screen, nav);
 //   "<package>"           default export: the module's screen, a component taking ModuleProps;
-//                         loaded only when the module is opened.
+//                         loaded only when the module is opened;
+//   "<package>/background" (optional) default export: a ModuleBackground, work the module does
+//                         while the hub runs, whichever screen is open (the calendar's desktop
+//                         notifications). Started once after sign-in.
+//
+// A module's screen is made again each time it's opened: what must happen once, or go on while
+// another screen is open, belongs in its background task, not its screen.
 //
 // Layout: the hub draws its navigation and the module's screen beside it, in the page's flow: below
 // 640px a bar at the top, from 640px a rail down the left side. A module's fixed bars (headers,
@@ -80,9 +86,22 @@ export interface Account {
   watchRequests(listener: (request: Promise<unknown>) => void): () => void;
 }
 
-/** A module as the hub lists it: its manifest, and how to load its screen. */
+/** What a module's background task receives: the hub's services for it and the signed-in account. */
+export interface BackgroundProps {
+  host: HostServices;
+  account: Account;
+}
+
+/**
+ * Work a module does while the hub runs, whichever screen is open: started once after sign-in, and
+ * stopped (the function it returns) on sign-out. Keep what it loads small: it runs at every start.
+ */
+export type ModuleBackground = (props: BackgroundProps) => (() => void) | void;
+
+/** A module as the hub lists it: its manifest, how to load its screen, and its background task (if any). */
 export interface HubModule extends ModuleManifest {
   load: () => Promise<{ default: ComponentType<ModuleProps> }>;
+  background?: () => Promise<{ default: ModuleBackground }>;
 }
 
 export type ToastType = "info" | "success" | "warning" | "error";

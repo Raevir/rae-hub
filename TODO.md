@@ -70,8 +70,9 @@ elsewhere.
 - [ ] Furigana generated at sync time (kuromoji / Sudachi for readings, JMdict for meanings), with
       the hand-made dictionary (744 entries, about 57% of the kanji used) kept as overrides for game
       terms; stored with the data instead of parsed on every render.
-- [ ] Meanings in a tap-friendly popover instead of `title` (which phones don't show): next, with
-      the translations.
+- [x] Meanings in a tap-friendly popover instead of `title` (which phones don't show): a word with
+      a meaning is underlined (dotted) and a tap, click or Enter shows its reading and meaning under
+      it (`usePortal`)
 
 
 ## MCP server

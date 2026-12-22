@@ -16,19 +16,24 @@ sheet's data imported once from its backup (`../gacha-sheet-backup`, the sheet i
 - [ ] Then: banners picked in a pull's form the way a unit is (UnitPicker), from these lists;
       Endfield's featured count and carry-over following the picked banner; the banner's picture
       in the history
-- [ ] [Manual] A sharper Silver Palace icon (`src/assets/games/silverpalace.webp`, also the calendar's
-      genre icon): the only one found, the official site's apple-touch-icon.png, is 180px and blurry
-      itself. Its App Store or Google Play icon (512px or more) would do; neither store could be
-      reached from here (a certificate error)
+- [x] A sharper Silver Palace icon (`src/assets/games/silverpalace.webp`, also the calendar's
+      genre icon, `silverpalace-2.webp`): from its 512px app icon
 - [x] Currency and planner (the sheet's Main and Other tabs): a Planner tab after a game's banners
       (`Planner.tsx`): what I hold, my income, and by a date the pulls, the chances of the top
       rarity and the featured one, and the day it's sure. Currencies in `src/currencies.ts`, their
       pictures from `scripts/currency-icons.mjs`; saved in `pulls_wallets`
-- [ ] [Manual] The planner's gaps (`src/currencies.ts`): Endfield's currency names (Oroberyl,
-      Origeometry, Chartered HH Permit) unchecked and its pictures missing; NTE's premium currency
-      and ticket unknown (Annulith only); Silver Palace has no currency at all, so no planner; the
-      income of HSR, ZZZ and WuWa is only daily missions and the monthly card, Endfield's and
-      NTE's is empty (Genshin's and Arknights' are the sheet's)
+- [x] The planner's banners: Character, Weapon or Both (the character, then the weapon); the weapon
+      banner's own ticket and the standard one held (`weapon_tickets`, `standard_tickets`); the
+      pulls the middle rarity's duplicates bring back estimated (`games.ts`, `exchange`)
+- [ ] [Manual] The planner's gaps (`src/currencies.ts`, `src/games.ts`): NTE's premium currency and
+      tickets unknown (Annulith only), and whether its Arcs are bought with Annulith (its weapon
+      banner isn't planned); Endfield's weapon banner isn't planned (Arsenal Tickets, not
+      Oroberyl) and its standard ticket is unknown; Arknights' standard ticket; the exchange of
+      Endfield, Arknights, NTE and Silver Palace (their middle rarity's rate isn't known either);
+      the exchange's numbers (Genshin 2 a 4★ and 5 a Fate, HSR and ZZZ 8 and 20, WuWa 3 and 8) to
+      check; Silver Palace's numbers (160 a pull, Philosopher's Stone 1:1) are the players'
+      guides'; the income of HSR, ZZZ and WuWa is only daily missions and the monthly card,
+      Endfield's, NTE's and Silver Palace's is empty (Genshin's and Arknights' are the sheet's)
 - [ ] After banners: the patch calendar (each game's versions and phases: the planner's dates).
       It fills `src/versions.ts`, empty so far: income that comes each version (Battle Pass,
       Special Program) isn't counted until then

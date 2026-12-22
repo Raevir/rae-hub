@@ -46,13 +46,11 @@ Japanese comes from Atlas Academy's JP data; English content arrives on the Engl
 about two years later, so Japan-only servants, skills and Noble Phantasms need English from
 elsewhere.
 
-- [ ] English, in order of priority: `official` (Atlas NA, once released there) > `manual` (my
-      corrections) > `community` (Atlas's community names, `lang=en`) > `machine` (below). Done:
-      names have `name_en_source` (`official` / `community`), a sync takes `official` when NA has
-      it, and my corrections (`fgo_text_edits`: servant names, skill and NP names and texts) are
-      shown over Atlas's. Left: `machine`, and effect text for JP-only content (`detail_en` is
-      official only, so it shows in Japanese unless corrected by hand). Buff names Atlas has no
-      English for show in Japanese in the values (白馬の王子).
+- [x] English, in order of priority: `official` (Atlas NA, once released there) > `manual` (my
+      corrections) > `community` (Atlas's community names, `lang=en`) > `machine` (below): names
+      have `name_en_source` (`official` / `community`), a sync takes `official` when NA has it, my
+      corrections (`fgo_text_edits`: servant names, skill and NP names and texts) are shown over
+      Atlas's, and the machine English fills JP-only names, effect texts and buff names.
 - [x] Machine translation (December 2026: decided): of Japan-only skills', Noble Phantasms' and
       bond CEs' names and texts, servants' names, buff names in the values and NP types. Done once outside
       the app, in Claude Code, with the official JP–NA pairs as glossary and examples (free: no

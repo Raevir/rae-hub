@@ -23,6 +23,7 @@
   "dependencies": {
     "@reavir/calendar": "*",
     "@reavir/fgo": "*",
+    "@reavir/games": "*",
     "@reavir/module-contract": "*",
     "@reavir/pulls": "*",
     "@reavir/ui": "*",

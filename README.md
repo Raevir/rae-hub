@@ -25,6 +25,8 @@ package.json               the hub's dependencies and scripts, and the workspace
 packages/module-contract/  the agreement between hub and modules (types, manifest, version)
 packages/ui/               what the modules share (@reavir/ui): bottom sheet, edit button, scroll
                            lock, the loading line; one copy, imported by each
+packages/games/            the games I play (@reavir/games): ids, names, icons, and which are
+                           turned off (the hub's settings), for Pulls and the calendar's genres
 modules/                   the modules' code: one folder per module (npm workspaces)
   calendar/                the calendar (submodule: calendar-app)
   fgo/                     FGO servants and progress (submodule: fgo-analytics)

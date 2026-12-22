@@ -1,0 +1,20 @@
+{
+  "name": "@reavir/games",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The games I play, for every module: their ids, names and icons, and which are turned off (hub_settings.hidden_games).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "peerDependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "react": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.8"
+  }
+}

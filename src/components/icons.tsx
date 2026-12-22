@@ -16,6 +16,7 @@ type IconProps = { className?: string };
 export const ChevronLeft = (p: IconProps) => <Svg {...p}><path d="m14.5 18-6-6 6-6" /></Svg>;
 export const ChevronRight = (p: IconProps) => <Svg {...p}><path d="m9.5 18 6-6-6-6" /></Svg>;
 export const HomeIcon = (p: IconProps) => <Svg {...p}><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1Z" /></Svg>;
+export const SettingsIcon = (p: IconProps) => <Svg {...p}><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></Svg>;
 export const SignOutIcon = (p: IconProps) => <Svg {...p}><path d="M14 5h3.5A1.5 1.5 0 0 1 19 6.5v11a1.5 1.5 0 0 1-1.5 1.5H14M10 8l-4 4 4 4M6 12h9" /></Svg>;
 export const InfoIcon = (p: IconProps) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Svg>;
 export const SuccessIcon = (p: IconProps) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></Svg>;

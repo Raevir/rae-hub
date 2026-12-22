@@ -3,6 +3,8 @@
 //   1. creates the next occurrence of recurring tasks whose new period has started;
 //   2. sends due-soon reminders (24 h, 12 h, 6-1 h before the due time, or only the later ones: a
 //      category's reminder_hours);
+// none for the tasks of a game turned off in the hub's settings (`genre_hidden`, migration
+// 20261222200000_hub_games.sql): their next occurrences are still created, without a notification.
 // and delivers notifications for both as Web Push to every device the user enabled, and over
 // Realtime to the desktop app (private channel `notifications:<user id>`, see
 // src/components/features/DesktopNotifications.tsx).
@@ -107,9 +109,10 @@ async function loadTimeZones(): Promise<Map<string, string>> {
 async function createRecurringTasks(now: Date) {
   const { data, error } = await supabase
     .from("tasks")
-    .select("id, user_id, title, created_at, due_datetime, recurrence_type, recurrence_value, genre:task_genres(name), category:task_categories(reminder_hours)")
+    .select("id, user_id, title, created_at, due_datetime, recurrence_type, recurrence_value, genre_hidden, genre:task_genres(name), category:task_categories(reminder_hours)")
     .not("recurrence_type", "is", null);
   if (error) throw new Error(error.message);
+  const quiet = new Set((data as { id: number; genre_hidden: boolean }[]).filter(t => t.genre_hidden).map(t => t.id));
 
   const timeZones = await loadTimeZones();
   const plans = planSuccessors(data as unknown as RecurringTaskRow[], timeZones, now);
@@ -128,7 +131,7 @@ async function createRecurringTasks(now: Date) {
     if (newId !== null) {
       console.log(`Created next occurrence of task ${plan.taskId} (${timeZoneOf(plan.userId, timeZones)}): ${newId}`);
       created++;
-      const message = successorMessage(plan, newId as number, now);
+      const message = quiet.has(plan.taskId) ? null : successorMessage(plan, newId as number, now);
       if (message) messages.push(message);
     }
   }

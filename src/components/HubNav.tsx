@@ -8,7 +8,8 @@ import { modules } from "../modules";
 import { navigate } from "../router";
 import { useHost } from "../host";
 import { useAccount } from "../account";
-import { HomeIcon, ModuleGlyph, SignOutIcon } from "./icons";
+import { HomeIcon, ModuleGlyph, SettingsIcon, SignOutIcon } from "./icons";
+import { HubSettings } from "./Settings";
 
 /** The full-bleed, largest copy of the app icon (pwa-192.png has rounded corners drawn in). */
 const APP_ICON = "/pwa-512.png";
@@ -35,10 +36,13 @@ function AppIcon({ className }: { className: string }) {
 }
 
 export function HubNav({ current, home }: { current: HubModule | null; home: boolean }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const openSettings = () => setSettingsOpen(true);
   return (
     <>
-      <Rail current={current} home={home} />
-      <PhoneBar current={current} />
+      <Rail current={current} home={home} onSettings={openSettings} />
+      <PhoneBar current={current} onSettings={openSettings} />
+      {settingsOpen && <HubSettings onClose={() => setSettingsOpen(false)} />}
     </>
   );
 }
@@ -47,7 +51,7 @@ export function HubNav({ current, home }: { current: HubModule | null; home: boo
 // One component: the rail shows icons only (names as hover labels); the sidebar, with room to
 // spare, shows each module's name beside its icon. Icons are plain, in the text colour.
 
-function Rail({ current, home }: { current: HubModule | null; home: boolean }) {
+function Rail({ current, home, onSettings }: { current: HubModule | null; home: boolean; onSettings: () => void }) {
   const { badges } = useHost();
   const { user, signOut } = useAccount();
 
@@ -77,7 +81,10 @@ function Rail({ current, home }: { current: HubModule | null; home: boolean }) {
 
       {/* The account, for the whole hub: at the bottom, out of the way. */}
       <div className="mt-auto mb-3 flex w-full flex-col items-center lg:items-stretch">
-        <p className="max-lg:hidden truncate px-3 pb-1 text-xs text-gray-500" title={user.email}>{user.email}</p>
+        <RailItem label="Settings" active={false} onClick={onSettings}>
+          <SettingsIcon className="h-[22px] w-[22px]" />
+        </RailItem>
+        <p className="max-lg:hidden truncate px-3 pt-2 pb-1 text-xs text-gray-500" title={user.email}>{user.email}</p>
         <RailItem label="Sign out" active={false} onClick={signOut}>
           <SignOutIcon className="h-[22px] w-[22px]" />
         </RailItem>
@@ -136,7 +143,7 @@ function RailItem({ label, active, badge, onClick, className = "", brand = false
 
 // ---- Below 640px: the bar and its drawer ---------------------------------------------------------
 
-function PhoneBar({ current }: { current: HubModule | null }) {
+function PhoneBar({ current, onSettings }: { current: HubModule | null; onSettings: () => void }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -151,7 +158,7 @@ function PhoneBar({ current }: { current: HubModule | null }) {
         </div>
       </header>
 
-      <Drawer open={open} current={current} onClose={() => setOpen(false)} />
+      <Drawer open={open} current={current} onClose={() => setOpen(false)} onSettings={onSettings} />
     </>
   );
 }
@@ -179,7 +186,7 @@ function MenuButton({ open, onClick }: { open: boolean; onClick: () => void }) {
   );
 }
 
-function Drawer({ open, current, onClose }: { open: boolean; current: HubModule | null; onClose: () => void }) {
+function Drawer({ open, current, onClose, onSettings }: { open: boolean; current: HubModule | null; onClose: () => void; onSettings: () => void }) {
   const { badges } = useHost();
   const { user, signOut } = useAccount();
 
@@ -238,7 +245,10 @@ function Drawer({ open, current, onClose }: { open: boolean; current: HubModule 
         </div>
 
         <div className="mt-auto flex flex-col gap-0.5 border-t border-white/[0.06] px-2 pt-2 pb-2">
-          <p className="truncate px-3 pb-1 text-xs text-gray-500">Signed in as {user.email}</p>
+          <DrawerItem active={false} onClick={() => { onClose(); onSettings(); }} label="Settings">
+            <SettingsIcon className="h-5 w-5" />
+          </DrawerItem>
+          <p className="truncate px-3 pt-2 pb-1 text-xs text-gray-500">Signed in as {user.email}</p>
           <DrawerItem active={false} onClick={signOut} label="Sign out">
             <SignOutIcon className="h-5 w-5" />
           </DrawerItem>

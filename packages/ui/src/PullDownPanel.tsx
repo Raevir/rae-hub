@@ -2,7 +2,10 @@
 // the page (F2 does the same), and folds it up again. The calendar's header and FGO's filters use it
 // (from the calendar: CLAUDE.md, "Shared code goes into a package"). Phones hide it: there the same
 // controls go in a BottomSheet. `className` places the strip (fixed, below and right of the frame).
-import { useEffect, type ReactNode } from "react";
+// With a `bar` (FGO's page tabs) the strip holds it, always in view, and the panel pulls down below
+// it. The strip's height is --pull-down-h on the page while it's there (0 on phones), for what
+// sticks under it (a search bar) and the room above the page.
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 interface PullDownPanelProps {
   open: boolean;
@@ -12,9 +15,24 @@ interface PullDownPanelProps {
   className?: string;
   /** What it holds, for screen readers. */
   label?: string;
+  /** What the strip itself holds, in view while the panel is folded up (FGO's page tabs). */
+  bar?: ReactNode;
 }
 
-export function PullDownPanel({ open, onOpenChange, children, className = "", label = "Controls" }: PullDownPanelProps) {
+export function PullDownPanel({ open, onOpenChange, children, className = "", label = "Controls", bar }: PullDownPanelProps) {
+  // The strip's height, for the page (--pull-down-h).
+  const strip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = strip.current;
+    if (!element) return;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty("--pull-down-h", `${element.offsetHeight}px`);
+    set();
+    const observer = new ResizeObserver(set);
+    observer.observe(element);
+    return () => { observer.disconnect(); root.style.removeProperty("--pull-down-h"); };
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F2") {
@@ -32,8 +50,9 @@ export function PullDownPanel({ open, onOpenChange, children, className = "", la
 
   return (
     <header className={`fixed right-0 z-100 flex flex-col border-b border-gray-800 bg-black/50 backdrop-blur-sm max-sm:hidden ${className}`}>
-      {/* The chevron, hanging below the strip. */}
-      <div className="relative flex h-8 justify-center">
+      {/* The strip (its bar, if any), and the chevron hanging below it. */}
+      <div ref={strip} className={`relative flex justify-center ${bar ? "" : "h-8"}`}>
+        {bar && <div className="min-w-0 flex-1">{bar}</div>}
         <button
           type="button"
           aria-expanded={open}

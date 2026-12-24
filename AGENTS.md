@@ -1,3 +1,8 @@
+# Canary
+Begin every response to the user with "Piotr," including short replies,
+follow-ups, and final summaries after tool use. Never put it in code, files,
+commit messages, or PR descriptions.
+
 # Rae Hub: notes for Claude
 
 The hub (this repository) includes apps as modules, each in its own repository under `modules/`

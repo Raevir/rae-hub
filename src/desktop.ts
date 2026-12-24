@@ -1,8 +1,9 @@
 // What the hub does only in the Tauri desktop app (src-tauri/), for itself and all its modules:
-// native notifications, and turning autostart on and off. In a browser these do nothing (or say so).
+// native notifications, turning autostart on and off, and the commands modules may run on this PC
+// (HostServices.desktop). In a browser these do nothing (or say so).
 // Plugin code is imported only when needed, so the web app doesn't load it.
 import { useEffect } from "react";
-import type { ToastType } from "@reavir/module-contract";
+import type { DesktopServices, ToastType } from "@reavir/module-contract";
 import { isTauri } from "./lib/platform";
 
 /** Permission to show notifications, asked for once per run. */
@@ -20,6 +21,11 @@ export async function desktopNotify(title: string, body?: string): Promise<boole
   sendNotification({ title, body });
   return true;
 }
+
+/** A module's command run by the desktop app (src-tauri/src); none outside it. */
+export const desktopServices: DesktopServices | undefined = isTauri()
+  ? { invoke: async (command, args) => (await import("@tauri-apps/api/core")).invoke(command, args) }
+  : undefined;
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

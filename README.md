@@ -193,7 +193,7 @@ where it is). Everything for it is in `supabase/`:
 | Database and files | `supabase/migrations/` | Postgres tables, Row Level Security (each user sees only their own data), Storage buckets for images and icons. |
 | Server job | `supabase/functions/tick/` | Runs every minute (`pg_cron`): creates recurring tasks, sends reminders as Web Push and to the desktop app. |
 | Update notification | `supabase/functions/announce-update/` | After each deploy: "Rae Hub has been updated" (see "Update notifications" above). |
-| FGO sync from the app | `supabase/functions/fgo-sync/`, `.gitlab-ci.yml` | Starts FGO's sync in GitLab CI from the Updates page (see "FGO's sync from the app" below). |
+| FGO sync from the app | `src-tauri/src/fgo.rs`, `modules/fgo/scripts/sync-run.mjs` | Runs FGO's sync and its machine English on this PC, from the desktop app's Updates page (see "FGO's sync from the desktop app" below). |
 | FGO game data | `supabase/migrations/*_fgo.sql`, filled by `modules/fgo` | The game's data from Atlas Academy (read-only for users), each user's FGO progress, the `fgo-art` bucket. |
 | Shared rules | `supabase/functions/_shared/` | Recurrence rules, notification wording, timezones; used by the server job, and copied into the calendar (below). |
 
@@ -252,27 +252,20 @@ calendar-app: same project, same functions, same schedule, same migration histor
 
 The server functions' tests run with the hub's (`npm test`).
 
-### FGO's sync from the app (GitLab CI)
+### FGO's sync from the desktop app
 
-The FGO Updates page's **Sync** runs `npm run sync only=<numbers>` (no numbers: everything Atlas
-changed) without the PC: the app calls the `fgo-sync` function (`supabase/functions/fgo-sync/`), which
-records the run in `fgo_sync_runs` and starts the hub's GitLab pipeline (`.gitlab-ci.yml`). The job
-installs only what the sync needs and runs `modules/fgo/scripts/sync-run.mjs`, which keeps the run's row
-up to date; the app shows it. The project's secret key stays in GitLab. Pushes start no pipeline.
+The FGO Updates page's **Sync**, in the desktop app only, runs the sync on this PC:
+`src-tauri/src/fgo.rs` starts `modules/fgo/scripts/sync-run.mjs` in the hub's folder the app was built
+from (`npm run desktop`). The run records itself in `fgo_sync_runs` (the page shows it on any device),
+syncs the servants picked (none: everything Atlas changed), then translates what it brought that's
+Japan-only with the **Claude installed on this PC** (`claude -p`, signed in as you; no API key) into
+`modules/fgo/src/data/translations.json`, makes its texts' furigana, and commits that in
+`modules/fgo`, not pushed. The page's **Push** pushes it, then the hub's pointer (only that; not
+while the hub has other commits not pushed), and Cloudflare deploys it. The installed desktop app
+gets the translations at its next `npm run desktop`. Its output: `modules/fgo/.cache/sync-run.log`.
 
-Set-up, once:
-
-1. GitLab, **rae-hub → Settings → CI/CD → Variables**: add `SUPABASE_URL` and
-   `SUPABASE_SERVICE_ROLE_KEY` (the secret key, as in `modules/fgo/.env`), both **masked**.
-2. **Settings → CI/CD → Pipeline trigger tokens**: add one, and give it to Supabase:
-   `npx supabase secrets set GITLAB_TRIGGER_TOKEN=<token>`.
-3. `npx supabase db push --remote` (the `fgo_sync_runs` table), then
-   `npx supabase functions deploy fgo-sync --use-api`.
-
-A run takes a few minutes (most of it the job starting); it uses the GitLab plan's CI minutes.
-
-Database changes stay compatible with the module code the hub is built with: add first (a new
-column with a default, a new table), and remove only once no deployed code uses it.
+Needs, on this PC: Node and git on the PATH, Claude Code installed and signed in (`claude` on the
+PATH), and the keys in `.env` and `modules/fgo/.env`, as for running the sync by hand.
 
 ## Home Screen app (phones)
 

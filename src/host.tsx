@@ -3,7 +3,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { HostServices, ToastOptions, ToastType } from "@reavir/module-contract";
 import { navigate } from "./router";
-import { desktopNotify, useAutostartShortcuts } from "./desktop";
+import { desktopNotify, desktopServices, useAutostartShortcuts } from "./desktop";
 import { LEAVE_MS, planToast, toastDuration, toastOptions, type Toast } from "./toasts";
 import { CloseIcon, ErrorIcon, InfoIcon, SuccessIcon, WarningIcon } from "./components/icons";
 
@@ -102,6 +102,7 @@ export function HostProvider({ children }: { children: ReactNode }) {
     toast,
     notify,
     navigate,
+    ...(desktopServices && { desktop: desktopServices }),
     setBadge: count => setBadges(current => {
       const next = { ...current };
       if (count === null || count <= 0) delete next[moduleId];

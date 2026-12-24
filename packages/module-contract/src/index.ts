@@ -135,6 +135,16 @@ export interface HostServices {
   navigate(path: string): void;
   /** A number on the module's card and navigation entry (e.g. overdue tasks); null hides it. */
   setBadge(count: number | null): void;
+  /**
+   * Only in the desktop app (src-tauri/), absent elsewhere: runs one of its commands on this PC (they're
+   * defined in src-tauri/src, e.g. FGO's `fgo_sync`), with its arguments; what it returns, or its error.
+   */
+  desktop?: DesktopServices;
+}
+
+/** What the desktop app can do on its PC for a module (HostServices.desktop). */
+export interface DesktopServices {
+  invoke<T = unknown>(command: string, args?: Record<string, unknown>): Promise<T>;
 }
 
 /** A module's manifest, checked; for the module's own "<package>/manifest" entry. */

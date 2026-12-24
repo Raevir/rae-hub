@@ -4,11 +4,13 @@
 //! - keep running in the tray when the window is closed;
 //! - show native notifications (the hub and its modules send them through the notification
 //!   plugin, see `notify` in src/host.tsx);
-//! - write daily log files (logging.rs).
+//! - write daily log files (logging.rs);
+//! - run FGO's sync on this PC, from its Updates page (fgo.rs).
 //!
 //! The same as the calendar's desktop app (calendar-app/src-tauri), for the hub instead of the
 //! calendar alone.
 
+mod fgo;
 mod logging;
 mod tray;
 mod window;
@@ -23,6 +25,8 @@ pub fn run() {
             Some(vec![AUTOSTART_ARG]),
         ))
         .plugin(tauri_plugin_notification::init())
+        .manage(fgo::SyncState::default())
+        .invoke_handler(tauri::generate_handler![fgo::fgo_sync, fgo::fgo_unpushed, fgo::fgo_push])
         .setup(|app| {
             use tauri::Manager;
 

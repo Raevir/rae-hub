@@ -1,0 +1,25 @@
+# The hub's GitLab CI: only FGO's sync, started from the app (the Updates page's Sync →
+# supabase/functions/fgo-sync, a pipeline trigger with FGO_SYNC_RUN and FGO_SYNC_ONLY). Pushes start
+# no pipeline: Cloudflare builds and deploys the hub (README.md, "Hosting").
+#
+# CI/CD variables (Settings → CI/CD → Variables), masked: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "trigger" && $FGO_SYNC_RUN
+
+fgo-sync:
+  image: node:24-slim
+  variables:
+    # npm checks every workspace's package.json against the lockfile: all the modules, though only
+    # FGO's is installed.
+    GIT_SUBMODULE_STRATEGY: recursive
+    GIT_DEPTH: "1"
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.npm/]
+  script:
+    # Only what the sync needs (about 80 packages), not the hub's build and desktop tools.
+    - npm ci --workspace=@reavir/fgo --ignore-scripts --no-audit --no-fund --cache .npm --prefer-offline
+    - cd modules/fgo && node scripts/sync-run.mjs
+  timeout: 30 minutes

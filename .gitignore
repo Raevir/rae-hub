@@ -13,3 +13,6 @@ dist/
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+
+# Playwright MCP (the browser Claude Code tests with): snapshots, screenshots, logs
+.playwright-mcp/

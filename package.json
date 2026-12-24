@@ -1,6 +1,6 @@
 {
   "name": "@reavir/hub",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "One place for my apps: a hub that includes them as modules, pulled from their own repositories.",

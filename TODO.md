@@ -13,7 +13,7 @@ sheet's data imported once from its backup (`../gacha-sheet-backup`, the sheet i
       names are the featured operators, mostly featured more than once, so a name doesn't give a date
 - [ ] Fetch each game's banner and store the images and the data the same way a character is stored. Only Arknights' limited banners are in so far; a pull without a date already
       takes its banner's start from these lists (`bannerDates.ts`)
-- [ ] Then: banners picked in a pull's form the way a unit is (UnitPicker), from these lists;
+- [ ] Then: banners picked in a pull's form the way a unit is (NameField, from a kept list as `pulls_catalogs`), from these lists;
       Endfield's featured count and carry-over following the picked banner; the banner's picture
       in the history
 - [ ] [Manual] The planner's gaps (`src/games/currencies.ts`, `src/games/games.ts`): NTE's premium currency and

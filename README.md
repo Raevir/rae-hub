@@ -6,7 +6,7 @@ the hub, which draws it inside one frame and gives it shared services (toasts, n
 No iframes, no separate sites.
 
 Open work and past decisions: [TODO.md](TODO.md). Notes for working on it with Claude:
-[CLAUDE.md](CLAUDE.md).
+[AGENTS.md](AGENTS.md).
 
 ## Structure
 
@@ -100,7 +100,7 @@ A module draws only its content. It doesn't bring:
 - its own `react`, `react-dom` or `@reavir/module-contract`: they are `peerDependencies`, so
   there's one copy, the hub's;
 - its own copy of something another module has: shared pieces go into `@reavir/ui` (the hub's
-  `packages/ui`), see CLAUDE.md.
+  `packages/ui`), see AGENTS.md.
 
 Modules run only inside the hub's folder (as `modules/<name>`): they import the hub's packages, so a
 separate clone of a module's repository doesn't build on its own.

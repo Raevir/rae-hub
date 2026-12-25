@@ -7,6 +7,10 @@
 // sticks under it (a search bar) and the room above the page.
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
+/** The see-through background of a module's bar at the top on desktop: this strip's, and Pulls' tabs'.
+    From sm only: phones have the hub's bar there. */
+export const TOP_BAR = "sm:border-b sm:border-gray-800 sm:bg-black/50 sm:backdrop-blur-sm";
+
 interface PullDownPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -49,7 +53,7 @@ export function PullDownPanel({ open, onOpenChange, children, className = "", la
   }, [open, onOpenChange]);
 
   return (
-    <header className={`fixed right-0 z-100 flex flex-col border-b border-gray-800 bg-black/50 backdrop-blur-sm max-sm:hidden ${className}`}>
+    <header className={`fixed right-0 z-100 flex flex-col max-sm:hidden ${TOP_BAR} ${className}`}>
       {/* The strip (its bar, if any), and the chevron hanging below it. */}
       <div ref={strip} className={`relative flex justify-center ${bar ? "" : "h-8"}`}>
         {bar && <div className="min-w-0 flex-1">{bar}</div>}

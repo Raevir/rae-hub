@@ -9,7 +9,7 @@ export { CustomSelect, type SelectOption } from "./CustomSelect";
 export { DateField, formatLocalDate, parseLocalDate } from "./DateField";
 export { Dialog } from "./Dialog";
 export { DANGER_BUTTON, FIELD, FIELD_HEADING, NUMBER_FIELD, PLAIN_BUTTON, PRIMARY_BUTTON } from "./fields";
-export { PullDownPanel } from "./PullDownPanel";
+export { PullDownPanel, TOP_BAR } from "./PullDownPanel";
 export { Switch } from "./Switch";
 export { Tabs, type TabItem } from "./Tabs";
 export { useDragScroll } from "./useDragScroll";

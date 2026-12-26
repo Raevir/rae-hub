@@ -1,9 +1,9 @@
 [submodule "modules/calendar"]
 	path = modules/calendar
-	url = https://gitlab.com/Reavir/calendar-app.git
+	url = https://github.com/Raevir/calendar-app.git
 [submodule "modules/fgo"]
 	path = modules/fgo
-	url = https://gitlab.com/Reavir/fgo-analytics.git
+	url = https://github.com/Raevir/fgo-analytics.git
 [submodule "modules/pulls"]
 	path = modules/pulls
-	url = https://gitlab.com/Reavir/gacha-pulls.git
+	url = https://github.com/Raevir/gacha-pulls.git

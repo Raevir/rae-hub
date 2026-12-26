@@ -1,6 +1,6 @@
 # Rae Hub
 
-One place for my apps. Each app keeps its own GitLab repository, but is built on the same stack
+One place for my apps. Each app keeps its own GitHub repository, but is built on the same stack
 (React, Tailwind, TypeScript) and pulled into the hub as a **module**: its code becomes part of
 the hub, which draws it inside one frame and gives it shared services (toasts, navigation, badges).
 No iframes, no separate sites.
@@ -112,7 +112,7 @@ code is in one place with the hub, you can change and run everything together, a
 to the module's own repository.
 
 ```bash
-git submodule add https://gitlab.com/Reavir/<repo>.git modules/<name>
+git submodule add https://github.com/Raevir/<repo>.git modules/<name>
 npm install
 ```
 
@@ -142,7 +142,7 @@ addresses (`/m/calendar/...`) and reloads work. `public/_headers` sets the cache
 
 Set-up (once), in the Cloudflare dashboard:
 
-1. **Workers & Pages → Create → Import a repository**: connect GitLab and pick `Reavir/rae-hub`.
+1. **Workers & Pages → Create → Import a repository**: connect GitHub and pick `Raevir/rae-hub`.
    Keep the name `rae-hub` (it must match `name` in `wrangler.jsonc`).
 2. Build settings: build command `npm run build`, deploy command
    `npx wrangler deploy && node scripts/announce-deploy.mjs` (the second part sends "Rae Hub has
@@ -157,15 +157,14 @@ Set-up (once), in the Cloudflare dashboard:
 **The calendar submodule in Cloudflare's build.** The build needs `modules/calendar`, which comes
 from the calendar-app repository. In the first build's log, check that it cloned the submodule: if
 the build fails with `Cannot find module '@reavir/calendar'` (or an empty `modules/calendar`),
-Cloudflare didn't fetch it. (The same goes for `modules/fgo`; both repositories are public, so
+Cloudflare didn't fetch it. (The same goes for `modules/fgo`; the modules' repositories are public, so
 this shouldn't happen. Push a module's commit before the hub commit that points to it.) Then:
 
-1. In GitLab, **calendar-app → Settings → Repository → Deploy tokens**: create one with
-   `read_repository` only.
-2. In Cloudflare, add build variables `CALENDAR_DEPLOY_USER` and `CALENDAR_DEPLOY_TOKEN` (as a
-   secret) with its username and token.
+1. In GitHub, **Settings → Developer settings → Personal access tokens → Fine-grained tokens**: create
+   one for the modules' repositories with **Contents: read-only**.
+2. In Cloudflare, add it as the secret build variable `MODULES_TOKEN`.
 3. Change the build command to
-   `git config --global url."https://${CALENDAR_DEPLOY_USER}:${CALENDAR_DEPLOY_TOKEN}@gitlab.com/".insteadOf "https://gitlab.com/" && git submodule update --init --recursive && npm ci && npm run build`.
+   `git config --global url."https://x-access-token:${MODULES_TOKEN}@github.com/".insteadOf "https://github.com/" && git submodule update --init --recursive && npm ci && npm run build`.
 
 Without Git: `npx wrangler login` once, then `npm run deploy` (builds with your `.env`).
 

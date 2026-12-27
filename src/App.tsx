@@ -14,7 +14,7 @@ export function App() {
   return (
     // At least the screen's height, so a module's page can fill what the navigation leaves; from
     // 640px, right of the rail.
-    <div className="flex min-h-dvh flex-col pl-(--hub-left)">
+    <div className="flex min-h-(--screen-h) flex-col pl-(--hub-left)">
       <ModuleBackgrounds />
       <HubNav current={module} home={!route} />
       {/* While anything loads or saves (every request through the hub's client, so every module's):

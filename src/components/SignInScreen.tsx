@@ -24,7 +24,7 @@ export function SignInScreen() {
   };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 pt-(--safe-top) pb-(--safe-bottom)">
+    <main className="flex min-h-(--screen-h) items-center justify-center px-4 pt-(--safe-top) pb-(--safe-bottom)">
       <form onSubmit={signIn} className="flex w-full max-w-sm flex-col gap-4">
         <div className="mb-3 flex flex-col items-center gap-3 text-center">
           <img src="/pwa-512.png" alt="" draggable={false} className="h-16 w-16 rounded-[22.5%] shadow-lg shadow-black/40 select-none" />

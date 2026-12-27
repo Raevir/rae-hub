@@ -22,7 +22,15 @@
   /* Height of a bar the open module draws at the bottom of the screen, without the home indicator
      under it (the calendar's on phones). The module sets it; the hub keeps its toasts above it. */
   --module-bottom-bar: 0px;
+  /* The screen's height, for a page at least as tall as it. In a browser, what its bars leave. */
+  --screen-h: 100dvh;
   color-scheme: dark;
+}
+
+/* Installed on the Home Screen there are no browser bars, and iOS leaves the status bar out of `dvh`
+   when the app starts, until the first swipe: what's at the bottom sat too high. `vh` has it all. */
+@media (display-mode: standalone) {
+  :root { --screen-h: 100vh; }
 }
 
 /* The same widths as Tailwind's `sm` and `lg`. */

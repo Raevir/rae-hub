@@ -18,6 +18,7 @@
     "desktop": "node scripts/install-desktop.mjs",
     "deploy": "npm run build && wrangler deploy && npm run announce-deploy",
     "announce-deploy": "node --env-file-if-exists=.env scripts/announce-deploy.mjs",
+    "pet": "node scripts/draw-pet.mjs && node scripts/draw-mage.mjs",
     "secrets:tick": "node scripts/create-tick-secrets.mjs"
   },
   "dependencies": {
@@ -40,6 +41,7 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.6.0",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.1.18",
     "typescript": "~5.8.3",
     "vite": "^7.0.4",

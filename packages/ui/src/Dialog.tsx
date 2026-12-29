@@ -13,6 +13,8 @@ interface DialogProps {
   children: ReactNode;
   /** Wider, for a servant's sheet. */
   wide?: boolean;
+  /** Between the usual width and `wide`, for two columns; not zoomed on large screens. */
+  medium?: boolean;
   /**
    * Always its full height, whatever its content (as BottomSheet's): for a search or a form whose
    * content changes, so nothing in it moves as the dialog would grow or shrink around its middle.
@@ -32,11 +34,20 @@ interface DialogProps {
 const HEIGHT = {
   wide: "max-h-[min(92dvh,60rem)] min-[90rem]:max-h-[92dvh]",
   wideTall: "h-[min(92dvh,60rem)] min-[90rem]:h-[92dvh]",
+  medium: "max-h-[min(92dvh,60rem)]",
+  mediumTall: "h-[min(92dvh,48rem)] 2xl:h-[min(92dvh,56rem)]",
   normal: "max-h-[min(92dvh,60rem)]",
   normalTall: "h-[min(92dvh,48rem)]",
 };
 
-export function Dialog({ title, onClose, children, wide = false, tall = false, headerAction, heading, footer }: DialogProps) {
+const WIDTH = {
+  wide: "max-w-6xl min-[120rem]:max-w-[100rem]",
+  medium: "max-w-5xl 2xl:max-w-7xl",
+  normal: "max-w-3xl",
+};
+
+export function Dialog({ title, onClose, children, wide = false, medium = false, tall = false, headerAction, heading, footer }: DialogProps) {
+  const width = wide ? "wide" : medium ? "medium" : "normal";
   useScrollLock();
 
   useEffect(() => {
@@ -54,7 +65,7 @@ export function Dialog({ title, onClose, children, wide = false, tall = false, h
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative flex w-full ${wide ? "max-w-6xl min-[120rem]:max-w-[100rem]" : "max-w-3xl"} ${HEIGHT[`${wide ? "wide" : "normal"}${tall ? "Tall" : ""}`]} flex-col overflow-hidden rounded-2xl border border-white/10 bg-gray-900 text-gray-100 shadow-2xl`}
+        className={`relative flex w-full ${WIDTH[width]} ${HEIGHT[`${width}${tall ? "Tall" : ""}`]} flex-col overflow-hidden rounded-2xl border border-white/10 bg-gray-900 text-gray-100 shadow-2xl`}
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-white/10 bg-gray-950/70 py-2.5 pr-3 pl-6">
           <h2 className={`min-w-0 flex-1 font-semibold text-white ${heading ? "" : "truncate"} ${wide ? "text-xl min-[120rem]:text-2xl" : "text-lg"}`}>{heading ?? title}</h2>

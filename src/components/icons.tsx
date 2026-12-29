@@ -30,8 +30,8 @@ const DEFAULT_ACCENT = "#64748b";
  * A module's picture, or without one its icon in a tile of its accent colour: the module's own SVG, its short text, or the
  * first letter of its name.
  */
-const TILE = { sm: "h-7 w-7 rounded-lg", lg: "h-16 w-16 rounded-[22.5%]" };
-const GLYPH = { sm: "h-4 w-4", lg: "h-8 w-8" };
+const TILE = { sm: "h-7 w-7 rounded-lg", lg: "size-24 rounded-[22.5%] sm:size-32 xl:size-36 2xl:size-40" };
+const GLYPH = { sm: "h-4 w-4", lg: "size-1/2" };
 
 export function ModuleIcon({ module, size }: { module: HubModule; size: "sm" | "lg" }) {
   const accent = module.accent ?? DEFAULT_ACCENT;
@@ -49,7 +49,7 @@ export function ModuleIcon({ module, size }: { module: HubModule; size: "sm" | "
       {typeof Icon === "function" ? (
         <Icon className={glyph} />
       ) : (
-        <span className={`font-semibold ${size === "sm" ? "text-xs" : "text-lg"}`}>{Icon ?? module.name.charAt(0)}</span>
+        <span className={`font-semibold ${size === "sm" ? "text-xs" : "text-4xl"}`}>{Icon ?? module.name.charAt(0)}</span>
       )}
     </span>
   );

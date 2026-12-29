@@ -8,19 +8,13 @@ import { modules } from "../modules";
 import { navigate } from "../router";
 import { useHost } from "../host";
 import { useAccount } from "../account";
+import { Badge } from "./Badge";
 import { HomeIcon, ModuleGlyph, SettingsIcon, SignOutIcon } from "./icons";
 import { HubSettings } from "./Settings";
+import { Version } from "./Version";
 
 /** The full-bleed, largest copy of the app icon (pwa-192.png has rounded corners drawn in). */
 const APP_ICON = "/pwa-512.png";
-
-function Badge({ count, className = "" }: { count: number; className?: string }) {
-  return (
-    <span className={`min-w-5 rounded-full bg-amber-400 px-1.5 text-center text-[11px] font-semibold leading-5 text-black tabular-nums ${className}`}>
-      {count}
-    </span>
-  );
-}
 
 /** The app's icon as on a phone's home screen: the square picture cropped to rounded corners. */
 function AppIcon({ className }: { className: string }) {
@@ -88,6 +82,7 @@ function Rail({ current, home, onSettings }: { current: HubModule | null; home: 
         <RailItem label="Sign out" active={false} onClick={signOut}>
           <SignOutIcon className="h-[22px] w-[22px]" />
         </RailItem>
+        <Version className="flex flex-col px-3 pt-2 text-xs max-lg:hidden" />
       </div>
     </nav>
   );
@@ -115,7 +110,7 @@ function RailItem({ label, active, badge, onClick, className = "", brand = false
         onClick={onClick}
         aria-label={label}
         aria-current={active ? "page" : undefined}
-        className={`relative flex items-center gap-2 rounded-[12px] text-left transition-colors duration-150 lg:w-full lg:rounded-xl
+        className={`relative flex cursor-pointer items-center gap-2 rounded-[12px] text-left transition-colors duration-150 lg:w-full lg:rounded-xl
           ${brand ? "gap-3 lg:px-1" : `lg:pr-3 ${active ? "bg-white/[0.08] text-white" : "text-gray-400 hover:bg-white/[0.05] hover:text-white"}`}`}
       >
         <span className={`relative flex shrink-0 items-center justify-center ${brand ? "" : "h-11 w-11"}`}>
@@ -170,7 +165,7 @@ function MenuButton({ open, onClick }: { open: boolean; onClick: () => void }) {
       onClick={onClick}
       aria-label={open ? "Close menu" : "Open menu"}
       aria-expanded={open}
-      className="group relative z-[180] flex h-11 w-11 items-center justify-center rounded-full active:bg-white/10"
+      className="group relative z-[180] flex h-11 w-11 cursor-pointer items-center justify-center rounded-full active:bg-white/10"
     >
       <span className="relative block h-3 w-5">
         <span
@@ -269,7 +264,7 @@ function DrawerItem({ active, onClick, label, badge, children }: {
     <button
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex h-12 items-center gap-3 rounded-xl px-3 text-left text-[15px] transition-colors
+      className={`flex h-12 cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-[15px] transition-colors
         ${active ? "bg-white/[0.08] font-medium text-white" : "text-gray-300 active:bg-white/[0.06]"}`}
     >
       {children}

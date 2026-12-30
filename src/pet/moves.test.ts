@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { CHARACTERS } from "./characters";
-import { BODY, dropped, floorUnder, goTo, heldAt, next, overHead, type Pet, petEnough, petted, pickedUp, type Place, previews, shown, SOOTHED_MS, standingAt, stride, stroked, tapped, touchdown } from "./moves";
+import { BODY, comeOut, dropped, floorUnder, goTo, heldAt, letGoAt, next, noticed, overHead, type Pet, petEnough, petted, pickedUp, type Place, previews, putAway, shown, SOOTHED_MS, standingAt, stride, stroked, tapped, told, touchdown } from "./moves";
 
 const PLACE: Place = { room: 500, ceiling: 300 };
 /** Always the same luck, from this seed. */
 const luck = (seed = 1) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
-describe.each(CHARACTERS)("the $name", who => {
+describe.each(CHARACTERS.flatMap(c => (c.hatless ? [c, { ...c.hatless, name: `${c.name} without its hat` }] : [c])))("the $name", who => {
   const run = (pet: Pet, frames: number, { place = PLACE, wanders = false, random = luck() } = {}) => {
     for (let i = 0; i < frames; i++) pet = next(pet, place, who, wanders, random);
     return pet;
@@ -134,8 +134,8 @@ describe.each(CHARACTERS)("the $name", who => {
     const [hx, hy] = who.hold;
     const held = heldAt(pickedUp(standingAt(200)), who, PLACE, 300, 150, 16);
     expect(held).toMatchObject({ doing: "held", x: 300 - hx, y: 150 - (88 - hy) });
-    expect(heldAt(held, who, PLACE, 9999, 9999, 16)).toMatchObject({ x: PLACE.room + who.heldSpare.ahead, y: PLACE.ceiling + who.heldSpare.above });
-    expect(heldAt(held, who, PLACE, -99, -99, 16)).toMatchObject({ x: -who.heldSpare.behind, y: 0 });
+    expect(heldAt(held, who, PLACE, 9999, 9999, 16)).toMatchObject({ x: PLACE.room + BODY.width - hx, y: PLACE.ceiling + hy - 2 * 8 });
+    expect(heldAt(held, who, PLACE, -99, -99, 16)).toMatchObject({ x: -hx, y: -30 });
     let pet = dropped({ ...held, vx: 0 });
     const heights = [pet.y];
     while (pet.doing === "air") heights.push((pet = next(pet, PLACE, who, false)).y);
@@ -156,6 +156,102 @@ describe.each(CHARACTERS)("the $name", who => {
       expect(pet.x).toBeGreaterThanOrEqual(-left);
       expect(pet.x).toBeLessThanOrEqual(PLACE.room + right);
     }
+  });
+
+  it("let go at an edge is put away there, peeks, and comes back when it's called", () => {
+    const at = (x: number, height: number, vx = 0) => letGoAt({ ...heldAt(pickedUp(standingAt(200)), who, PLACE, x, height, 16), vx }, who, PLACE, x, height);
+    expect(at(300, 150)).toBeNull();
+    if (!who.peeks) return expect(at(0, 150)).toBeNull();
+    const top = PLACE.ceiling + BODY.height;
+    expect([at(0, 150), at(PLACE.room + BODY.width, 150), at(300, top), at(300, 0)]).toEqual(["left", "right", "top", "bottom"]);
+    // Flicked to the side it's near; not across the page.
+    expect([at(120, 150, -0.8), at(480, 150, 0.8), at(480, 150, -0.8), at(300, 150, 0.8)]).toEqual(["left", "right", null, null]);
+    for (const side of ["left", "right", "top", "bottom"] as const) {
+      const there = until(putAway({ ...pickedUp(standingAt(200)), y: 60 }, side), p => p.doing === "peek" && p.target === null);
+      expect(run(there, 500, { wanders: true })).toMatchObject({ doing: "peek", peeking: side, x: there.x, y: there.y });
+      expect(goTo(there, who, PLACE, 300)).toBe(there);
+      const back = until(comeOut(there, who, PLACE), stands);
+      expect(back).toMatchObject({ y: 0, peeking: null });
+      expect(back.x).toBeGreaterThanOrEqual(-who.spare.behind);
+      expect(back.x).toBeLessThanOrEqual(PLACE.room + who.spare.behind);
+    }
+  });
+
+  it("answers every click, whatever it's doing: looks there, runs there or does something", () => {
+    const pet = standingAt(200), edge: Place = { ...PLACE, floors: [{ from: 100, to: 400, height: 200 }], kept: true };
+    if (who.looks) for (const [x, height, facing, does] of [[500, 200, 1, "look"], [260, 300, 1, "high"], [500, 40, 1, "ahead"], [0, 10, -1, "ahead"]] as const) {
+      expect(until(noticed(pet, who, PLACE, x, height, () => 0), p => p.act?.id === does)).toMatchObject({ facing, x: 200 });
+    }
+    if (who.looks) expect(noticed({ ...pet, y: 200 }, who, edge, 300, 0, () => 0).wish).toEqual(["low"]);
+    const there = until(noticed(pet, who, PLACE, 500, 10, () => 0.6), p => stands(p) && p.target === null);
+    if (who.looks) expect(Math.abs(there.x + BODY.width / 2 - 500)).toBeLessThanOrEqual(stride(who, "walk"));
+    // On a dialog it stays there, however far off that was.
+    expect(until(noticed({ ...pet, y: 200 }, who, edge, 590, 0, () => 0.6), p => stands(p) && p.target === null, edge).y).toBe(200);
+    // Walking the other way, sitting, asleep, in the air or at something it has to finish: right after that, turned to it.
+    const act = (id: string): Pet => ({ ...pet, doing: "act", act: { id, part: "on", rounds: 1 } });
+    const others = [until({ ...pet, target: 400 }, p => p.doing === "walk"), act("sit"), act(who.acts.find(a => a.asleep)!.id), act("dizzy"), dropped({ ...pet, y: 60 })];
+    for (const busy of others) for (const luck of [0, 0.6, 0.99]) {
+      const answers = noticed(busy, who, PLACE, 0, 10, () => luck), [id] = answers.wish;
+      expect(id).toBeDefined();
+      expect(until(answers, p => p.act?.id === id && p.wish.length === 0 && p.act.part !== "out").facing).toBe(-1);
+    }
+  });
+
+  it("does another thing of its own every time, and turns from one look to the next at once", () => {
+    const random = luck(3), pet = standingAt(200);
+    for (let i = 0, last: string | null = null; i < 40; i++) {
+      const p = noticed({ ...pet, answered: last }, who, PLACE, 300, 10, random);
+      if (p.wish.length && !who.looks?.some(l => l.does === p.wish[0])) { expect(p.wish[0]).not.toBe(last); last = p.answered; }
+    }
+    if (!who.looks) return;
+    const looks = until(noticed(pet, who, PLACE, 500, 200, () => 0), p => p.act?.id === "look" && p.act.part === "on");
+    expect(next(noticed(looks, who, PLACE, 0, 10, () => 0), PLACE, who, false)).toMatchObject({ facing: -1, act: { id: "ahead", part: "in" } });
+    // On its way to somewhere else it gets there first.
+    const low: Place = { ...PLACE, floors: [{ from: 100, to: 400, height: 60 }] };
+    expect(until(noticed(goTo(pet, who, low, 250, 60), who, low, 500, 200, () => 0), p => p.act?.id === "look", low).y).toBe(60);
+  });
+
+  it("reacts to the hub's messages by their kind, and only bad news wakes it", () => {
+    const pet = standingAt(200);
+    if (!who.told) return expect(told(pet, who, PLACE, "success", 300).doing).toBe("crouch");
+    for (const news of ["info", "success", "warning", "error"] as const) {
+      const walking = run(goTo(pet, who, PLACE, 500), 10), sitting: Pet = { ...pet, doing: "act", act: { id: "sit", part: "on", rounds: 5 } };
+      for (const p of [pet, walking, sitting]) expect(until(until(told(p, who, PLACE, news, 0), does(who.told[news])), stands)).toBeDefined();
+    }
+    const asleep: Pet = { ...pet, doing: "act", act: { id: "sleep", part: "on", rounds: 20 } };
+    expect(told(asleep, who, PLACE, "success", 0)).toBe(asleep);
+    expect(until(told(asleep, who, PLACE, "error", 0), does(who.told.error))).toBeDefined();
+    // Up on the message itself, and glad there.
+    const low: Place = { ...PLACE, floors: [{ from: 100, to: 400, height: 60 }] };
+    for (const id of [null, "sit", who.looks![0].does]) {
+      const busy: Pet = id ? { ...pet, doing: "act", act: { id, part: "on", rounds: 5 } } : pet;
+      expect(until(told(goTo(busy, who, low, 250, 60), who, low, "success", 250), does(who.told.success), low).y).toBe(60);
+    }
+    // Sent up to a dialog, it gets there all the same.
+    const above: Place = { ...PLACE, floors: [{ from: 100, to: 400, height: 200 }], kept: true };
+    const up = until(told(goTo(pet, who, above, 300, 200), who, above, "success", 0), p => stands(p) && !p.goal, above);
+    expect(up.y).toBe(200);
+  });
+
+  it("stays on a dialog's edge, or beside it, and never runs where one works", () => {
+    const edge = { from: 100, to: 400, height: 200 };
+    const above: Place = { ...PLACE, floors: [edge], kept: true, quiet: true }, beside: Place = { ...PLACE, ground: { from: 500, to: 600 }, kept: true, quiet: true };
+    for (const [place, x] of [[above, 200], [beside, 505]] as const) {
+      const random = luck(7);
+      let pet = until(goTo(standingAt(x), who, place, x + BODY.width / 2, 300), p => stands(p) && !p.goal && p.target === null, place);
+      for (let i = 0; i < 20_000; i++) {
+        pet = next(pet, place, who, true, random);
+        expect(pet.doing).not.toBe("run");
+        if (place === above) expect(pet.y).toBeGreaterThanOrEqual(200);
+        else expect(pet.x).toBeGreaterThanOrEqual(500 - who.spare.behind);
+      }
+    }
+  });
+
+  it("goes beside a dialog from wherever it was", () => {
+    const beside: Place = { ...PLACE, ground: { from: 420, to: 600 }, kept: true, quiet: true };
+    const pet = until(goTo(standingAt(150), who, beside, 510), p => stands(p) && p.target === null, beside);
+    expect(pet.x).toBeGreaterThanOrEqual(420 - who.spare.behind);
   });
 
   it("swings behind the pointer a step at a time, and comes to rest", () => {

@@ -1,7 +1,7 @@
 import { modules } from "../modules";
 import { navigate } from "../router";
 import { useHost } from "../host";
-import { Pet, PET_FLOOR } from "../pet/Pet";
+import { PET_FLOOR } from "@reavir/ui";
 import { headroom } from "../pet/size";
 import { Badge } from "./Badge";
 import { ModuleIcon } from "./icons";
@@ -44,8 +44,6 @@ export function StartScreen() {
             </li>
           ))}
         </ul>
-
-        <Pet />
       </div>
 
       <Version className="flex flex-wrap justify-center gap-x-3 px-4 pt-3 text-xs sm:text-sm lg:hidden" />

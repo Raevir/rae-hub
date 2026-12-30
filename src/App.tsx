@@ -4,6 +4,7 @@ import { HubNav } from "./components/HubNav";
 import { StartScreen } from "./components/StartScreen";
 import { ModuleBackgrounds } from "./components/ModuleBackgrounds";
 import { ModuleView } from "./components/ModuleView";
+import { Pet } from "./pet/Pet";
 import { ActivityBar } from "@reavir/ui";
 
 /** The hub: its navigation, then the start screen or the module the address points at. */
@@ -21,6 +22,7 @@ export function App() {
           a line along the top, below the hub's bar on phones and right of its rail from 640px. */}
       <ActivityBar className="top-(--hub-top) right-0 left-(--hub-left)" />
       {route ? <ModuleView module={module} rest={route.rest} /> : <StartScreen />}
+      <Pet home={!route} />
     </div>
   );
 }

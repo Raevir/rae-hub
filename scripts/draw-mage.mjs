@@ -1,7 +1,8 @@
 // Draws the mage for the start screen (src/pet/mage.png and mage.json) from the one standing picture,
 // mage.txt: a letter per pixel, "." for nothing. Standing, it's that picture, breathing, with the
 // hair, cape and ribbons swaying; for all else the legs are drawn anew, the staff is turned, and the
-// cape and hair fly. `npm run pet` after changing it or this.
+// cape and hair fly. `npm run pet` after changing it or this. With "bare" it draws all of it without the
+// hat, into mage-bare.png and mage-bare.json.
 import {
   distance, dizzyStars, dust, ease, ellipse, frames, joint, limb, mix, Paper, paperOf, part01, PETTED, readPicture, sleepy, swinging, turned, turnedAt, writeSheet,
 } from "./pet-sheet.mjs";
@@ -46,7 +47,7 @@ const body = picture.only((x, y, c) => !isLeg(x, y) && !isStaff(x, y) && !isHair
 body.set(12, 39, "#");
 const cape = body.only(isCape);
 
-/** The eyes and mouth, over the face: rows 26 to 31, from column 20. */
+/** The eyes and mouth, over the face: rows 26 to 31, from column 20; those looking up from higher (`FACE_ROW`). */
 const SHUT = ["#HH", "HNN   N", "H##   #"];
 const FACES = {
   shut: SHUT,
@@ -56,28 +57,36 @@ const FACES = {
   dizzy: ["#H#HH#H#", "N#NTTN#N", "#N#TT#N#", "NTTTTHN", " mNmNm", "  mNm"],
   down: ["HHHHHHH", "###TTT#", "HnGTTTG"],
   yawn: [...SHUT, "", "   mm", "   mm"],
+  up: ["###HHH#", "#MnTNTn", "HUGTTTG", "NTTTTTH"],
+  upShut: ["HHHHHHH", "###HHH#", "HNNTTNN", "NTTTTTH"],
+  high: ["###HHH#", "#MnTNTn", "HUGTTTG", "NTTTTTH", "NTNHTTH", "NTTTTHN", "#NTTTN#"],
+  highShut: ["HHHHHHH", "###HHH#", "HNNTTNN", "NTTTTTH", "NTNHTTH", "NTTTTHN", "#NTTTN#"],
+  low: ["tHttttH", "###HHH#", "#MnTNTn", "HUGTTTG", "#NTTTN#"],
+  lowShut: ["tHttttH", "HHHHHHH", "###HHH#", "HNNTTNN", "#NTTTN#"],
 };
+const FACE_ROW = { up: 25, upShut: 25, high: 24, highShut: 24 };
 
 const hat = body.only((x, y, c) => y >= 14 && y <= 23 && (y <= 20 || (y === 21 && c !== "R") || (y === 22 && x <= 17) || (y === 23 && x <= 15)));
-/** The top of the head, which the hat covers: strands from the crown, light across them. And one that
- *  never lies down, once the hat is off. */
+/** Without the hat. */
+const BARE = process.argv.includes("bare");
+/** The top of the head, which the hat covers: strands from the crown, light across them. */
 const crown = ellipse(21.3, 25, 8.7, 7.6, (dx, dy) => {
   const out = Math.hypot(dx, dy), strand = Math.floor((Math.atan2(dx + 0.15, -dy) + Math.PI) * 4.2) % 3;
   if (out > 0.88) return "t";
   if (out > 0.5 && out < 0.72 && dx > -0.6) return strand === 1 ? "L" : "R";
   return strand === 0 ? "t" : strand === 1 ? "L" : "D";
 }).only((x, y) => y <= 24);
-const COWLICK = ["  tD", " tL ", " D  ", " tD "];
+/** And one that never lies down, a row a line from its tip; the tip can bend `bend` pixels forward. */
+const AHOGE = ["  tD", " tL ", " D  ", " tD "];
+const ahogeOn = (paper, bend) => AHOGE.reduce((on, line, i) => on.write(19 + Math.round(bend * [1, 0.6, 0.2, 0][i]), 14 + i, [line]), paper);
 const hatless = body.only((x, y, c) => hat.get(x, y) !== c);
-/** The body with that face; `bare`: without the hat. `pressed`: a hand on its head pushes that down. */
-function faced(face, { bare = false, pressed = 0 } = {}) {
+/** The body with that face; without the hat its ahoge is bent by `ahoge`. */
+function faced(face, ahoge = 0) {
   const paper = new Paper();
-  if (bare || pressed) paper.lay(bare ? crown : crown.only((x, y) => y > 20)).lay(hatless);
+  if (BARE) paper.lay(crown).lay(hatless);
   else paper.lay(body);
-  if (face) paper.write(20, 26, FACES[face]);
-  if (!bare) return pressed ? paper.lay(hat, 0, pressed) : paper;
-  paper.write(19, 14 + pressed, COWLICK);
-  return pressed ? new Paper().lay(paper.only((x, y) => y > 23)).lay(paper.only((x, y) => y <= 23), 0, pressed) : paper;
+  if (face) paper.write(20, FACE_ROW[face] ?? 26, FACES[face]);
+  return BARE ? ahogeOn(paper, ahoge) : paper;
 }
 
 // ---- The cloth: nothing at the top of a part, all of it at its end, and the end a little behind. ----
@@ -162,19 +171,21 @@ const GRIP = [35.5, 44];
  * The mage. `feet`: where each is (as `standingOn` has it, and how `leg` tilts it), or `limbs`: each
  * leg's joints and that tilt; a leg that's in neither isn't seen, and without both it has the picture's
  * own legs. `moved`, `bob`: how far forward and down the body is; `breath`: the shoulders a pixel
- * down; `lean`: how far forward a row is for each it's above the hips. The staff
+ * down; `lean`: how far forward a row is for each it's above the hips; `back`: how far back a row of the
+ * head is for each it's above the neck. The staff
  * is held `lift` higher in the hand, leaning by `tilt` or turned by `swung`; or `empty`: no staff.
  * `flown`, `tossed`: how far up the cape and the hair fly, in radians; `taut`: it's held by the cape.
- * `head`: as `faced` has it. `hung`: all of it turned about a point, the angle and where; the legs are
+ * `ahoge`: how far that bends; by itself it goes a little with the hair. `hung`: all of it turned about a point, the angle and where; the legs are
  * drawn after that, or turning them would spoil the pumps, and the staff stays upright in the hand, as
  * it is on the picture.
  */
 function figure({
   feet, limbs, moved = 0, bob = 0, breath = 0, lift = 0, staffBob = bob, tilt = 0, swung = 0, empty = false, turn = 0, cape: caped = {}, locks = {},
-  ribbons = {}, face, head, lean = 0, flown = 0, tossed = 0, taut = false, hung,
+  ribbons = {}, face, lean = 0, back = 0, flown = 0, tossed = 0, taut = false, hung,
+  ahoge = tossed > 0.9 ? 1 : tossed > 0.1 ? -Math.min(2, 4 * tossed) : sway(0.75, { turn, late: 1.9, ...locks }),
 }) {
   const whole = new Paper(), paper = new Paper();
-  const leaning = v => Math.round(lean * Math.max(0, 52 - v));
+  const leaning = v => Math.round(lean * Math.max(0, 52 - v)) - Math.round(back * Math.max(0, 34 - v));
   const hang = part => (hung ? turned(part, ...hung) : part);
   const putLeg = which => {
     const foot = feet?.[which];
@@ -211,11 +222,11 @@ function figure({
     if (taut) paper.put(tautCape);
     else paper.lay(place(turned(cape, flown, [14, 43])));
     // What was behind the cape's fold gets its edge.
-    const rest = place(faced(face, head).only((x, y) => !isCape(x, y)));
+    const rest = place(faced(face, ahoge).only((x, y) => !isCape(x, y)));
     paper.lay(rest);
     rest.each((x, y, c) => { if (y - bob >= 40 && filledAt(c) && paper.get(x - 1, y) === ".") paper.set(x - 1, y, "#"); });
   } else {
-    paper.lay(faced(face, head).bent((x, y) => {
+    paper.lay(faced(face, ahoge).bent((x, y) => {
       const v = above(y - bob);
       let u = x - moved - leaning(v);
       // The cape hangs from the shoulder: all of it swings at its far edge, nothing at the waist.
@@ -337,6 +348,19 @@ const heldAt = step => frames(10, (i, t) => {
   });
 });
 
+// ---- Peeking from past the page's edge ----
+
+/** Round once: how far out it leans (0 to 1), out for a good look round and back again; and its eyes. */
+const PEEKS = 30;
+const leansOut = i => ease(part01(i, 2, 8)) - ease(part01(i, 21, 27));
+const peeksWith = i => (i === 0 || i === 13 || i === 28 ? "shut" : undefined);
+/** From the side: its head first, the rest of it and its staff stay behind the edge. */
+const peek = frames(PEEKS, (i, t) => figure({
+  empty: true, lean: 0.04 + 0.07 * leansOut(i), face: peeksWith(i), breath: i % 10 > 4 ? 1 : 0, turn: TURN * t, locks: { blown: 2 * leansOut(i), swing: -0.6 },
+}));
+/** From below: straight up, as far as `bob` lets it; as little as from the side, and only every other round. */
+const peekUp = frames(2 * PEEKS, (i, t) => figure({ empty: true, bob: 3 - Math.round(2 * leansOut(i)), face: peeksWith(i % PEEKS), turn: 2 * TURN * t, locks: { swing: -0.4 } }));
+
 // ---- On the levitating staff ----
 
 /** The staff on its side, its head in front, under someone sitting. */
@@ -416,7 +440,7 @@ const open = [0, 0.35, 0.7].map((t, i) => glitter(i < 2 ? seated(0, { calm: (i +
 /** The parts that move one after another as it lies down, each turning about where it's joined on. */
 const HIPS = [22, 50], NECK = [20, 34], LOCKS = [13, 29], SHOULDER = [14, 43];
 const isHead = (x, y) => y <= 33;
-const heads = Object.fromEntries(["shut", "yawn", "awake"].map(face => [face, faced(face === "awake" ? undefined : face).only(isHead)]));
+const headOf = (face, ahoge) => faced(face === "awake" ? undefined : face, ahoge).only(isHead);
 /** The body below that, breathing: the chest a pixel fuller, then the belly. */
 const torsos = [0, 1, 2, 3].map(full => body.only((x, y) => !isHead(x, y) && !isCape(x, y)).lay(hand).bent((x, y) => {
   const swelled = (full & 1 && y >= 36 && y < 43) || (full & 2 && y >= 43 && y < 48);
@@ -424,25 +448,23 @@ const torsos = [0, 1, 2, 3].map(full => body.only((x, y) => !isHead(x, y) && !is
 }));
 /** On its back this is how far the body and the head have turned, and where the hips are: they're lowest,
  *  on the staff, and the head a little up. Its hair and cape hang down off that. */
-const LAIN = { back: -1.35, nape: -1.4, hips: [31, 50] };
+const LAIN = { back: -1.35, nape: -1.4, hips: [31, 52] };
 /** A leg straight out to the right, as far as the ankle: thigh, knee and calf, light in front and dark
  *  behind as in the picture. */
 const STRAIGHT = paperOf([
-  "ppppppp..........",
-  "pppppppppppp.....",
-  "pppppppppppppppp.",
-  "pppppphhppppppppp",
-  "hppphhhhhhpphhhhh",
-  "hhhhhhh..hhhh....",
+  "pppp.............",
+  "pppppppp.........",
+  "ppppppppppppppppp",
+  "hhhhhhhhhhhhhhhhh",
 ]);
 /** Where the ankle is on that. */
-const STRAIGHT_ANKLE = [16, 3];
+const STRAIGHT_ANKLE = [16, 2];
 /** A leg on its way there from hanging down, `t` from 0 to 1, with more and more to be seen of it. */
 function stretching(hip, ankle, t) {
   const half = distance(hip, ankle) / 2, knee = joint(hip, ankle, mix(THIGH, half, t), mix(SHIN, half, t), 1);
   const calf = [mix(knee[0], ankle[0], 0.4), mix(knee[1], ankle[1], 0.4)];
   const [x, y] = ankle.map(Math.round), pump = pumpOf(knee, ankle), row = pump.findIndex(line => line.includes("h"));
-  const part = limb([[...hip, mix(1, 2.4, t)], [...knee, mix(1, 2, t)], [...calf, mix(1, 1.8, t)], [...ankle, 1]], side => (side < -0.1 ? "h" : "p"));
+  const part = limb([[...hip, mix(1, 1.5, t)], [...knee, mix(1, 1.3, t)], [...calf, mix(1, 1.1, t)], [...ankle, 1]], side => (side < -0.1 ? "h" : "p"));
   return part.write(x - pump[row].indexOf("h"), y - row, pump);
 }
 /**
@@ -450,7 +472,7 @@ function stretching(hip, ankle, t) {
  * staff have come; `back`, `nape`: how far the back and the head have; `near`, `far`: how far each foot
  * is on its way up onto the staff; `hair`, `cape`: how these hang, in radians; `full`: as `torsos` has it.
  */
-function reclined({ down, back, nape, near, far, hair: hairs = 0, cape: capes = 0, hover = 0, full = 0, face = "shut" }) {
+function reclined({ down, back, nape, near, far, hair: hairs = 0, cape: capes = 0, hover = 0, full = 0, face = "shut", ahoge = 0 }) {
   const sunk = Math.round(mix(HOVER, -1, down) + hover), top = 41 + SEAT.y + sunk;
   const hips = [Math.round(mix(HIPS[0], LAIN.hips[0], down)), Math.round(mix(HIPS[1], LAIN.hips[1], down)) + sunk];
   const off = [hips[0] - HIPS[0], hips[1] - HIPS[1]];
@@ -466,18 +488,18 @@ function reclined({ down, back, nape, near, far, hair: hairs = 0, cape: capes = 
     if (t === 1) return shifted(STRAIGHT, to[0] - STRAIGHT_ANKLE[0], to[1] - STRAIGHT_ANKLE[1]).write(to[0], to[1] - 2, PUMPS[-90]);
     // The far one comes to lie a little over the near one, all of it.
     const [hx, hy] = at([x, 50], LAIN.back * back);
-    return stretching([hx, hy - t * (up - 3)], [mix(sat[0], to[0], t), mix(sat[1] + sunk, to[1], t) - 5 * Math.sin(Math.PI * t)], t);
+    return stretching([hx, hy - t * up], [mix(sat[0], to[0], t), mix(sat[1] + sunk, to[1], t) - 5 * Math.sin(Math.PI * t)], t);
   };
   const paper = new Paper(), behind = back > 0.55;
   if (behind) paper.lay(cloth).lay(strands);
   paper.lay(pole);
-  paper.put(lying("far", 24, [23, 6], far)).put(lying("near", 23, [17, 3], near));
+  paper.put(lying("far", 24, [23, 3], far)).put(lying("near", 23, [17, 0], near));
   if (!behind) paper.lay(cloth);
   const trunk = placed(torsos[full], LAIN.back * back, HIPS, hips);
   // Turned that far, its outline has gaps along the top.
   if (behind) paper.put(trunk);
   else paper.lay(trunk);
-  paper.lay(placed(heads[face], LAIN.nape * nape, NECK, neck));
+  paper.lay(placed(headOf(face, ahoge), LAIN.nape * nape, NECK, neck));
   return behind ? paper : paper.lay(strands);
 }
 /** Lying there: how its hair and cape hang, swinging a little with the staff; and it breathes. */
@@ -486,7 +508,7 @@ const asleep = { down: 1, back: 1, nape: 1, near: 1, far: 1, ...HANGING };
 const sleep = frames(30, (i, t) => {
   const swing = 0.07 * Math.sin(TURN * t - 1);
   const paper = reclined({
-    ...asleep, hover: 1.2 * Math.sin(TURN * t), hair: HANGING.hair + swing, cape: HANGING.cape + swing / 2,
+    ...asleep, hover: 1.2 * Math.sin(TURN * t), hair: HANGING.hair + swing, cape: HANGING.cape + swing / 2, ahoge: i >= 8 && i < 18 ? -1 : 0,
     full: (i >= 4 && i < 16 ? 1 : 0) + (i >= 6 && i < 19 ? 2 : 0),
   });
   shimmer(paper, (t * 2) % 1, -4, 56);
@@ -531,7 +553,7 @@ const SAT = 15;
  * Sitting down in front of the staff, which stands by itself: `drop` lower than standing and `out`
  * (0 to 1) with its feet and cape; `nod`: how far its head has turned; `full`: as `torsos` has it.
  */
-function sunkDown({ drop = SAT, out = 1, nod = 0, full = 0, face = "shut" }) {
+function sunkDown({ drop = SAT, out = 1, nod = 0, full = 0, face = "shut", ahoge = 0 }) {
   const hips = [Math.round(mix(HIPS[0], 19, out)), HIPS[1] + drop], off = [hips[0] - HIPS[0], drop], back = 0.08 * out;
   const at = point => turnedAt(point, back, HIPS).map((v, i) => v + off[i]);
   const placed = (part, angle, about, to) => shifted(turned(part, angle, about), to[0] - about[0], to[1] - about[1]);
@@ -546,7 +568,7 @@ function sunkDown({ drop = SAT, out = 1, nod = 0, full = 0, face = "shut" }) {
   paper.lay(lap);
   lap.each((x, y, c) => { if (c !== "#" && lap.get(x + 1, y) === "." && "hp".includes(paper.get(x + 1, y))) paper.set(x + 1, y, "#"); });
   lap.each((x, y, c) => { if (c !== "#" && y >= low) for (const [nx, ny] of [[x + 1, y], [x, y + 1]]) if (paper.get(nx, ny) === "." && ny <= Math.min(GROUND, hips[1] + 3)) paper.set(nx, ny, "#"); });
-  return paper.lay(placed(hair, nod * 0.15, LOCKS, locks)).lay(placed(heads[face], nod, NECK, neck));
+  return paper.lay(placed(hair, nod * 0.15, LOCKS, locks)).lay(placed(headOf(face, ahoge), nod, NECK, neck));
 }
 /** Its head against the staff. */
 const RESTS = 0.34;
@@ -556,6 +578,8 @@ const doze = frames(60, (i, t) => {
   const paper = sunkDown({
     nod: [0.4, 0.46, 0.46, 0.38, 0.28, 0.28][Math.floor((i - 42) / 2)] ?? RESTS,
     full: (breath >= 4 && breath < 16 ? 1 : 0) + (breath >= 6 && breath < 19 ? 2 : 0),
+    // It springs as the head slips and comes back.
+    ahoge: [-1, -2, -1, 1, 1, 0][Math.floor((i - 42) / 2)] ?? 0,
   });
   sleepy(paper, 4, 26, (t * 2) % 1);
   return paper;
@@ -592,6 +616,54 @@ const pout = frames(20, (i, t) => {
   return paper;
 });
 
+// ---- Something clicked, and a message of the hub's: good news, news, bad news ----
+
+/** The mark over its hat, popping up: the blue of the staff's eye, or red. */
+const mark = (paper, colour, i, last) => {
+  if (i < 1 || i > last) return paper;
+  return paper.write(18, i === 1 ? 5 : i === 2 ? 1 : 2, ["####", "#cc#", "#cc#", "#cc#", "#cc#", "####", "#cc#", "####"].map(row => row.replaceAll("c", colour)));
+};
+/** Looking at something, by how far the head goes back for it (or forward): a little hop, the mark popping up,
+ *  and it looks a while, blinking once; and back in two steps. */
+const LOOKS = 16;
+const PERKS = [-1, 3, 5, 5, 3, -1];
+const looking = (back, face, shut) => {
+  const turning = part => ({ back: back * part, face: part > 0.5 ? face : undefined });
+  return {
+    in: PERKS.map((up, i) => {
+      const more = { ...turning(i / PERKS.length), ahoge: [0, -2, -2, 1, 2, 1][i] };
+      return shifted(mark(up < 0 ? crouching(1, more) : figure({ feet: { far: [3, 1, 10], near: [-4, 2, 30] }, ...more }), "K", i, LOOKS), 0, -Math.max(0, up));
+    }),
+    on: frames(LOOKS, (i, t) => mark(standing(i, t, { back, face: i === 9 || i === 10 ? shut : face }), "K", i + PERKS.length, PERKS.length + 7)),
+    out: [turning(0.72), turning(0.33)].map(more => standing(0, 0, more)),
+  };
+};
+const lookHigh = looking(0.27, "high", "highShut"), lookUp = looking(0.18, "up", "upShut"), lookAhead = looking(-0.1, undefined, "shut"), lookDown = looking(-0.16, "low", "lowShut");
+/** Two jumps for joy, the staff up, glitter round it. */
+const HOPS = [0, 0, 3, 6, 7, 6, 3, 0];
+const cheer = frames(20, i => {
+  const up = i < 16 ? HOPS[i % 8] : 0, down = i < 16 && i % 8 === 0 ? 3 : i % 8 === 1 || i === 16 ? 2 : 0, falls = i < 16 && i % 8 > 4;
+  const paper = shifted(up ? figure({
+    feet: { far: [3, 2, 20], near: [-4, 3, 40] }, lift: 5, face: "happy", turn: i, ahoge: falls ? 2 : -2,
+    flown: falls ? 0.35 : 0.08, tossed: falls ? 0.4 : 0.08, ribbons: { blown: 0, swing: 1 },
+  }) : crouching(down, { lift: i < 16 ? 4 : 2, face: "happy", turn: i, ahoge: i % 8 === 1 ? 1 : 0 }), 0, -up);
+  if (i > 2 && i < 18) for (const [x, y, from] of [[8, 16, 0], [25, 4, 3], [46, 26, 5], [5, 38, 2]]) {
+    const at = (i + from) % 8;
+    if (at < 4) paper.write(x - 1, y - 1 - up, at === 1 || at === 2 ? [" * ", "*+*", " * "] : ["   ", " * ", "   "]);
+  }
+  return paper;
+});
+/** It perks up, and has a look. */
+const perk = frames(18, (i, t) => mark(standing(0, t, { bob: i === 0 ? 1 : 0, staffBob: 0, face: i === 11 || i === 12 ? "shut" : undefined, ahoge: [0, -2, 2, 1, -1, 0][i] ?? 0 }), "K", i, 14));
+/** It starts back, hair and cape up, and trembles a moment. */
+const startled = frames(20, (i, t) => {
+  const much = part01(i, 0, 2) * (1 - part01(i, 12, 18)), shiver = i > 2 && i < 9 ? i % 2 : 0;
+  return mark(shifted(figure({
+    feet: { far: [2, 0, 0], near: [-4, 0, 0] }, lean: -0.1 * much, lift: Math.round(3 * much), face: i < 15 ? "wide" : undefined,
+    flown: 0.4 * much, tossed: 0.45 * much, turn: TURN * t,
+  }), shiver, 0), "s", i, 15);
+});
+
 /** Going down on its knees, `drop` lower, without the staff: a crouch, the near heel coming up, and then
  *  on the knees with that foot on its toe behind, before the skirt; the far one is hidden by it. */
 const kneeling = (drop, more) => {
@@ -612,10 +684,9 @@ const FELL = 1.35;
 const FOOT = 27;
 const woozy = frames(16, (i, t) => {
   const paper = new Paper().lay(falling(FELL, FOOT));
-  const wobble = Math.round(1.6 * Math.sin(TURN * t));
-  dizzyStars(paper, 21 + wobble, 21, t, false);
-  paper.lay(kneeling(12, { face: "dizzy", lean: 0.05 * Math.sin(TURN * t), turn: TURN * t }));
-  dizzyStars(paper, 21 + wobble, 21, t, true);
+  dizzyStars(paper, 21, 21, t, false);
+  paper.lay(kneeling(12, { face: "dizzy", breath: i >= 5 && i < 12 ? 1 : 0, cape: { blown: -1.5, swing: 0 }, locks: { swing: 0 } }));
+  dizzyStars(paper, 21, 21, t, true);
   return paper;
 });
 /** Its knees give way, the staff slips out of the hand, falls and bounces once. */
@@ -633,24 +704,12 @@ const recover = [[1.25, FOOT, 12], [1, 29, 11], [0.7, 30, 9], [0.35, 32, 6], [0.
 
 // ---- Its head petted ----
 
-/** The hat on the staff's head, while it's off. */
-const HUNG = [21, -19];
-function petted({ pressed = 0, lean = 0, bare = false, hatAt = HUNG }, t, face) {
-  const paper = figure({ face, head: { bare, pressed }, breath: pressed, lean, turn: TURN * t, locks: { swing: -1 } });
-  return bare ? paper.lay(hat, ...hatAt.map(Math.round)) : paper;
-}
-/** Its head goes with the strokes, to one side and back, down under them. Whoever pets it isn't drawn:
- *  that's the pointer. */
-const stroked = bare => frames(PETTED, (i, t) => {
-  const stroke = TURN * t * 2;
-  return petted({ bare, pressed: Math.sin(stroke) < 0.3 ? 1 : 0, lean: 0.03 * Math.cos(stroke) }, t, "happy");
-});
+const petted = (down, t, face, ahoge) => figure({ face, breath: down, turn: TURN * t, cape: { swing: 0 }, locks: { swing: 0 }, ahoge });
+/** Its head is a pixel down under the strokes and once a round up again; the rest is still, only its ahoge
+ *  wags for joy. Whoever pets it isn't drawn: that's the pointer. */
+const stroked = frames(PETTED, (i, t) => petted(i < PETTED * 0.3 || i >= PETTED * 0.7 ? 1 : 0, t, "happy", Math.round(2 * Math.sin(2 * TURN * t))));
 /** Its eyes close as it's touched. */
-const touched = bare => [petted({ bare }, 0, "shut"), petted({ bare, pressed: 1 }, 0, "shut")];
-/** The hat hops off onto the staff first. */
-const hatOff = [0.12, 0.35, 0.6, 0.85, 1].map((k, i) =>
-  petted({ bare: true, hatAt: [HUNG[0] * ease(k), HUNG[1] * k - 9 * Math.sin(Math.PI * k)] }, 0, i > 0 && i < 4 ? "wide" : undefined));
-
+const touched = [petted(0, 0, "shut", 0), petted(1, 0, "shut", 0)];
 // ---- The spell ----
 
 /** A ring of light on the ground, runes going round in it: the half behind the mage or in front. */
@@ -707,6 +766,8 @@ const clips = {
   walk: { ms: 60, step: STEP, frames: walk },
   stand: { ms: 170, frames: stand },
   blink: { ms: 170, frames: blink },
+  ...Object.fromEntries(Object.entries({ look: lookUp, high: lookHigh, ahead: lookAhead, low: lookDown })
+    .flatMap(([name, { in: there, on, out }]) => [[`${name}.in`, { ms: 55, frames: there }], [name, { ms: 110, frames: on }], [`${name}.out`, { ms: 80, frames: out }]])),
   start: { ms: 60, frames: start },
   run: { ms: 55, step: RUN_STEP, frames: run },
   crouch: { ms: 55, frames: crouch },
@@ -714,10 +775,15 @@ const clips = {
   fall: { ms: 80, frames: fall },
   land: { ms: 60, frames: land },
   ...swinging(54, heldAt, 1),
+  peek: { ms: 110, frames: peek },
+  "peek.up": { ms: 110, frames: peekUp },
   "dizzy.in": { ms: 80, frames: slump },
   dizzy: { ms: 80, frames: woozy },
   "dizzy.out": { ms: 80, frames: recover },
   pout: { ms: 110, frames: pout },
+  cheer: { ms: 70, frames: cheer },
+  perk: { ms: 90, frames: perk },
+  startled: { ms: 75, frames: startled },
   "sit.in": { ms: 80, frames: mount },
   sit: { ms: 110, frames: sit },
   "read.in": { ms: 80, frames: [...mount, ...open] },
@@ -730,10 +796,8 @@ const clips = {
   doze: { ms: 130, frames: doze },
   "doze.out": { ms: 80, frames: wakeUp },
   spell: { ms: 70, frames: spell },
-  "pat.in": { ms: 70, frames: touched(false) },
-  pat: { ms: 70, frames: stroked(false) },
-  "bare.in": { ms: 80, frames: [...hatOff, ...touched(true)] },
-  bare: { ms: 70, frames: stroked(true) },
+  "pat.in": { ms: 70, frames: touched },
+  pat: { ms: 70, frames: stroked },
 };
 for (const clip of Object.values(clips)) clip.frames = clip.frames.map(onFrame);
-await writeSheet("mage", clips, COLOURS, { hold: [PINCH[0] + LEFT, PINCH[1] + TOP] });
+await writeSheet(BARE ? "mage-bare" : "mage", clips, COLOURS, { hold: [PINCH[0] + LEFT, PINCH[1] + TOP] });

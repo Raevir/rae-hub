@@ -1,4 +1,4 @@
-// The start screen's pet in the hub's settings (components/Settings.tsx): which character it is, how
+// The hub's pet in its settings (components/Settings.tsx): which character it is, how
 // large, and everything it does, seen as they're changed, since the pet itself is under the sheet or
 // on another page.
 import { Segmented, square, Switch, useDragScroll, useStored } from "@reavir/ui";
@@ -9,11 +9,14 @@ import { BODY, type Preview, previews } from "./moves";
 import { Playing } from "./Playing";
 import { FRAME, pixelsAt, pixelSteps, toCss } from "./size";
 
-/** The pet's character and scale (1: the usual size), kept on this device. */
-export const usePetChoice = () => useStored("hub:pet", { character: CHOICES[0].id, scale: 1 });
+/** Where the pet is: on every screen, or only the start screen. */
+type Where = "everywhere" | "start";
+/** The pet's character, scale (1: the usual size), where it is (everywhere, if not kept) and whether its hat is on
+ *  (it is, if not kept), on this device. */
+export const usePetChoice = () => useStored<{ character: string; scale: number; where?: Where; hat?: boolean }>("hub:pet", { character: CHOICES[0].id, scale: 1 });
 
 /** Every character's animations, the first of them standing. */
-const PREVIEWS = new Map(CHOICES.map(character => [character, previews(character)]));
+const PREVIEWS = new Map(CHOICES.flatMap(c => (c.hatless ? [c, c.hatless] : [c])).map(character => [character, previews(character)]));
 
 const TILE = "flex w-32 shrink-0 cursor-pointer flex-col items-center gap-2 overflow-hidden rounded-xl p-3 text-sm text-gray-100 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-300 sm:text-base @xl:w-full";
 const tile = (chosen: boolean) => `${TILE} ${chosen ? "bg-sky-400/15 ring-1 ring-sky-300/50 ring-inset" : "bg-white/[0.04] hover:bg-white/[0.08]"}`;
@@ -84,7 +87,7 @@ export function PetSettings() {
   const list = useDragScroll<HTMLUListElement>();
   const range = useMemo(() => pixelSteps(), []);
   const pixels = pixelsAt(choice.scale, range);
-  const current = characterOf(choice.character);
+  const current = characterOf(choice);
   const all = PREVIEWS.get(current)!;
   const seen = all.find(({ id }) => id === doing) ?? all[0];
   const percent = `${Math.round((pixels / range.usual) * 100)}%`;
@@ -97,6 +100,8 @@ export function PetSettings() {
           {CHOICES.length > 1 && (
             <Segmented label="Character" value={current.id} onChange={character => setChoice({ ...choice, character })} options={CHOICES.map(({ id, name }) => [id, name])} />
           )}
+          <Segmented label="Shown on" value={choice.where ?? "everywhere"} onChange={where => setChoice({ ...choice, where })} options={[["everywhere", "Everywhere"], ["start", "Start screen"]]} />
+          {CHOICES.find(({ id }) => id === current.id)!.hatless && <Switch checked={choice.hat ?? true} onChange={hat => setChoice({ ...choice, hat })}>Hat</Switch>}
           <div className="flex min-w-56 flex-1 items-center gap-3">
             <label className="text-sm text-gray-100 sm:text-base" htmlFor="pet-scale">Scale</label>
             <input
@@ -125,7 +130,7 @@ export function PetSettings() {
         </ul>
 
         <Viewer
-          key={`${current.id} ${seen.id}`}
+          key={`${current.sheet} ${seen.id}`}
           character={current}
           preview={seen}
           pixels={pixels}

@@ -1,6 +1,8 @@
 import { type MouseEvent, type PointerEvent, useEffect, useLayoutEffect, useRef } from "react";
+import { STILL_FLOOR } from "@reavir/ui";
+import { useHost } from "../host";
 import { characterOf } from "./characters";
-import { ABOVE, aloft, BODY, dropped, type Floor, goTo, heldAt, next, overHead, Pet as State, petEnough, petted, pickedUp, type Place, shown, standingAt, stroked, tapped, touchdown, within } from "./moves";
+import { ABOVE, aloft, BODY, comeOut, dropped, type Floor, goTo, heldAt, letGoAt, next, noticed, overHead, Pet as State, petEnough, petted, pickedUp, type Place, putAway, shown, standingAt, stroked, tapped, told, touchdown, within } from "./moves";
 import { usePetChoice } from "./PetSettings";
 import { drawFrame } from "./picture";
 import { landedOn, nudged } from "./wobble";
@@ -19,18 +21,37 @@ const STILL = 600;
 /** Half as wide as the pet is, in the picture's pixels, for what it runs into. */
 const GIRTH = 16;
 
-/** On what the pet can stand on, along its top edge: spread on the element. */
-export const PET_FLOOR = { "data-pet-floor": "" };
+/** An open dialog or sheet: `role="dialog"` is on its panel in every module. */
+const DIALOG = "[role=dialog]";
+/** A dialog hasn't moved for this many frames: it's where it opens. */
+const STEADY = 4;
+/** Room (in the picture's pixels) beside a dialog for the pet to stand there. */
+const BESIDE = 56;
+/** Along a dialog's top edge, where it comes down: past the middle, clear of a sheet's handle. */
+const ALONG = 0.78;
+/** Out of a tall sheet's way it peeks from the side, this far up the page. */
+const ASIDE = 0.55;
+
+const isStill = (element: Element) => element.getAttribute("data-pet-floor") === STILL_FLOOR["data-pet-floor"];
 /** Its corners are round: the pet's middle stays this far (CSS px) from its ends. */
 const corner = (element: Element, width: number) => { const radius = getComputedStyle(element).borderTopLeftRadius; return radius.endsWith("%") ? (parseFloat(radius) / 100) * width : parseFloat(radius); };
 
-/** A pet over all of the page's part it's put in (which is `relative`), its ground at the bottom of
- *  that: it goes about there and on every PET_FLOOR in it, does things by itself, or goes to where
- *  something that isn't a button is tapped. Tapped itself, it answers, by where; stroked over its head with the
+/** The hub's pet, unless it's only for the start screen (`home`) and this is another. */
+export function Pet({ home }: { home: boolean }) {
+  const [choice] = usePetChoice();
+  return home || choice.where !== "start" ? <Going home={home} /> : null;
+}
+
+/** One pet over whatever screen is open, beside the hub's navigation, its ground at the bottom of the
+ *  screen: it goes about there and on every PET_FLOOR, and does things by itself. At `home` it goes to where
+ *  something that isn't a button is tapped; any other click it answers, looking there, running there or doing something, and in a module it's calmer by itself. A dialog or sheet
+ *  never covers it: it gets up on its top edge, or where there's no room above goes beside it, or (phones) peeks
+ *  from the side until that's closed. Dragged past an edge or flicked to a side it's put away there, peeking,
+ *  until it's tapped or taken back. Tapped itself, it answers, by where; stroked over its head with the
  *  mouse, or by a finger that stays on it, it's petted, and in a while nods off; dragged, it's picked up, and falls when let go. Only its own figure is in the way of what's behind it. Its
  *  character and scale are in the settings (PetSettings). Moved without rendering again: it's a frame
  *  every 60 ms or less. */
-export function Pet() {
+function Going({ home }: { home: boolean }) {
   const ground = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -54,9 +75,20 @@ export function Pet() {
   /** A drag or petting ends with a click, which isn't a tap. */
   const notATap = useRef(false);
   const [choice] = usePetChoice();
-  const character = characterOf(choice.character);
+  const character = characterOf(choice);
   const who = useRef(character);
   who.current = character;
+  const { news } = useHost();
+  const heard = useRef(news);
+  /** Measures everything again. */
+  const refit = useRef(() => {});
+  const atHome = useRef(home);
+  atHome.current = home;
+  /** The dialog on top, while there's one: where it was last seen, for how many frames, and whether it went
+   *  aside for that by itself. */
+  const dialog = useRef<{ element: Element; top: number; steady: number } | null>(null);
+  const aside = useRef(false);
+  const following = useRef(0);
 
   /** Where it can be, measured again when anything there changes size (`fit`). */
   const place = useRef<Place>({ room: 0, ceiling: 0 });
@@ -66,22 +98,36 @@ export function Pet() {
   const boxes = useRef<{ left: number; right: number; top: number; bottom: number }[]>([]);
   const passing = useRef(new Set<number>());
   const measure = () => {
-    const { left, right, bottom, height } = ground.current!.getBoundingClientRect(), pixel = size.current;
-    const ceiling = Math.floor(height / pixel - BODY.height) + ABOVE;
+    const { left, right, top, bottom } = ground.current!.getBoundingClientRect(), pixel = size.current;
+    const ceiling = Math.floor((bottom - top) / pixel - BODY.height) + ABOVE;
     boxes.current = [];
     const floors: Floor[] = elements.current.map(element => {
       const box = element.getBoundingClientRect(), inset = corner(element, box.width);
       boxes.current.push({ left: (box.left - left) / pixel, right: (box.right - left) / pixel, top: (bottom - box.top) / pixel, bottom: (bottom - box.bottom) / pixel });
-      return { from: (box.left - left + inset) / pixel, to: (box.right - left - inset) / pixel, height: (bottom - box.top) / pixel };
+      // A message slides in and out: it's where it stays in between.
+      const slid = isStill(element) ? parseFloat(getComputedStyle(element).translate.split(" ")[1]) || 0 : 0;
+      // Whole pixels, as its own places are, or it could be just past an end.
+      return { from: Math.ceil((box.left - left + inset) / pixel), to: Math.floor((box.right - left - inset) / pixel), height: (bottom - box.top + slid) / pixel };
     });
     // One with no room for it above has nothing to stand on: its head would be off the page.
-    place.current = { mouse: place.current.mouse, room: Math.floor((right - left) / pixel - BODY.width), ceiling, floors: floors.map(f => (f.height <= ceiling ? f : { ...f, to: f.from - 1 })) };
+    const all = floors.map(f => (f.height <= ceiling ? f : { ...f, to: f.from - 1 })), room = Math.floor((right - left) / pixel - BODY.width);
+    place.current = { mouse: place.current.mouse, room, ceiling, floors: all, quiet: !atHome.current };
+    // It may have just closed.
+    if (!dialog.current || !elements.current.includes(dialog.current.element)) return;
+    const { right: end } = boxes.current[0], beside = room + BODY.width - end;
+    place.current.kept = true;
+    if (all[0].to < all[0].from && beside >= BESIDE) place.current.ground = { from: end, to: room + BODY.width };
+    // Nothing rocks a dialog.
+    boxes.current = [];
   };
 
   const draw = () => {
     const { x, y, facing } = state.current!;
     const pixels = drawnAt.current;
-    body.current!.style.transform = `translate(${toCss(Math.round(x * pixels))}px, ${toCss(-Math.round(y * pixels))}px) scaleX(${facing})`;
+    body.current!.style.transform = `translate(${toCss(Math.round(x * pixels))}px, ${toCss(-Math.round(y * pixels))}px) scale(${facing}, ${state.current!.peeking === "top" ? -1 : 1})`;
+    // Past an edge it's behind that, and what's seen of it is little to tap.
+    button.current!.toggleAttribute("data-peeking", !!state.current!.peeking);
+    ground.current!.style.overflowY = state.current!.peeking || y < 0 ? "clip" : "";
     drawFrame(picture.current!, who.current, shown(state.current!, who.current).cell, pixels);
   };
 
@@ -90,7 +136,7 @@ export function Pet() {
     const { x, y } = state.current!, middle = x + BODY.width / 2;
     boxes.current.forEach(({ left, right, top, bottom }, i) => {
       const there = middle + GIRTH > left && middle - GIRTH < right && y < top - 2 && y + BODY.height - ABOVE > bottom;
-      if (there && !passing.current.has(i) && x !== from) nudged(elements.current[i], x > from ? 1 : -1);
+      if (there && !passing.current.has(i) && x !== from && !isStill(elements.current[i])) nudged(elements.current[i], x > from ? 1 : -1);
       if (there) passing.current.add(i);
       else passing.current.delete(i);
     });
@@ -105,7 +151,7 @@ export function Pet() {
     const was = state.current!;
     state.current = next(was, place.current, who.current, !still, Math.random, flying ? Math.min(40, now - played.current) : undefined);
     const { on, hard } = touchdown(was, state.current, place.current);
-    if (on >= 0) {
+    if (on >= 0 && boxes.current[on] && !isStill(elements.current[on])) {
       const { left, right } = boxes.current[on], middle = state.current.x + BODY.width / 2;
       landedOn(elements.current[on], picture.current!, ((middle - left) / (right - left)) * 2 - 1, hard);
     }
@@ -122,8 +168,10 @@ export function Pet() {
     const fit = () => {
       const before = size.current, was = state.current;
       // What it stands on, to have it there still when that's elsewhere.
-      const on = was && !aloft(was) ? place.current.floors?.findIndex(f => f.height === was.y && was.x + BODY.width / 2 >= f.from && was.x + BODY.width / 2 <= f.to) ?? -1 : -1;
+      const on = was && !aloft(was) && !was.peeking ? place.current.floors?.findIndex(f => f.height === was.y && was.x + BODY.width / 2 >= f.from && was.x + BODY.width / 2 <= f.to) ?? -1 : -1;
       const along = on < 0 ? 0 : (was!.x + BODY.width / 2 - place.current.floors![on].from) / (place.current.floors![on].to - place.current.floors![on].from);
+      const under = on < 0 ? null : elements.current[on];
+      const goal = was?.goal, towards = goal && elements.current[place.current.floors?.findIndex(f => f.height === goal.y) ?? -1];
       const pixels = pixelsAt(choice.scale);
       drawnAt.current = pixels;
       size.current = toCss(pixels);
@@ -131,6 +179,8 @@ export function Pet() {
       Object.assign(body.current!.style, bodySize(pixels));
       Object.assign(picture.current!.style, frameStyle(pixels));
       Object.assign(button.current!.style, figure(pixels));
+      const top = [...document.querySelectorAll(DIALOG)].at(-1);
+      elements.current = top ? [top] : [...document.querySelectorAll("[data-pet-floor]")];
       measure();
       const { room, floors = [] } = place.current;
       state.current ??= standingAt(Math.max(0, Math.round(room / 2)));
@@ -140,11 +190,15 @@ export function Pet() {
         const { x, y, target } = state.current;
         state.current = { ...state.current, x: moved(x), y: (y * before) / size.current, target: target === null ? null : moved(target) };
       }
-      // On its way to where something was: it comes down on what there is.
-      if (state.current.goal && was) state.current = aloft(state.current) || state.current.doing === "fly" ? dropped({ ...state.current, act: null, goal: null, trip: null, vx: 0 }) : { ...state.current, goal: null };
-      const floor = floors[on];
-      // Too large for there now, it falls.
-      if (floor && floor.to < floor.from) state.current = dropped({ ...state.current, act: null, target: null, vx: 0 });
+      if (state.current.doing === "peek") return state.current.target === null ? play() : undefined;
+      if (state.current.doing === "held") return;
+      const ahead = towards && floors[elements.current.indexOf(towards)];
+      // Where it's going is still there, if elsewhere; or it comes down on what there is.
+      if (goal && before === size.current && (!goal.y || (ahead && ahead.to >= ahead.from))) state.current = { ...state.current, goal: { ...goal, y: ahead ? ahead.height : 0 } };
+      else if (state.current.goal && was) state.current = aloft(state.current) || state.current.doing === "fly" ? dropped({ ...state.current, act: null, goal: null, trip: null, vx: 0 }) : { ...state.current, goal: null };
+      const floor = under ? floors[elements.current.indexOf(under)] : undefined;
+      // Gone, or too large for there now, it falls.
+      if (under && (!floor || floor.to < floor.from)) state.current = dropped({ ...state.current, act: null, target: null, vx: 0 });
       else if (floor) state.current = { ...state.current, x: Math.round(floor.from + along * (floor.to - floor.from) - BODY.width / 2), y: floor.height };
       state.current = { ...state.current, x: within(state.current.x, place.current, who.current.spare, state.current.facing), y: Math.max(0, state.current.y) };
       draw();
@@ -152,19 +206,54 @@ export function Pet() {
     // Another character may not have what this one was doing.
     if (state.current?.act && !character.acts.some(({ id }) => id === state.current!.act!.id)) state.current = { ...standingAt(state.current.x), y: state.current.y };
     if (state.current) state.current.wish = [];
-    const page = ground.current!.parentElement!;
-    elements.current = [...page.querySelectorAll("[data-pet-floor]")];
+    /** The dialog's frame by frame, as it slides in, is dragged or changes: what's on it goes with it. */
+    const follow = () => {
+      const now = dialog.current;
+      if (!now) return;
+      const { top } = now.element.getBoundingClientRect();
+      if (top !== now.top) { Object.assign(now, { top, steady: 0 }); fit(); }
+      else if (++now.steady === STEADY) { fit(); makeWay(); }
+      following.current = requestAnimationFrame(follow);
+    };
+    const observer = new ResizeObserver(() => fit());
+    /** What there is to stand on, whenever something on the page comes or goes. */
+    const look = () => {
+      const top = [...document.querySelectorAll(DIALOG)].at(-1), before = elements.current;
+      if (top !== dialog.current?.element) {
+        cancelAnimationFrame(following.current);
+        dialog.current = top ? { element: top, top: NaN, steady: 0 } : null;
+        fit();
+        if (top) follow();
+        else if (aside.current) {
+          aside.current = false;
+          if (state.current!.doing === "peek") tell(comeOut(state.current!, who.current, place.current));
+        }
+      } else if (!top) {
+        const now = [...document.querySelectorAll("[data-pet-floor]")];
+        if (now.length !== before.length || now.some((element, i) => element !== before[i])) fit();
+      }
+      for (const element of before) if (!elements.current.includes(element)) observer.unobserve(element);
+      for (const element of elements.current) if (!before.includes(element)) observer.observe(element);
+    };
+    dialog.current = null;
+    elements.current = [];
+    refit.current = fit;
     fit();
-    const observer = new ResizeObserver(fit);
-    for (const element of [page, ...elements.current]) observer.observe(element);
-    page.addEventListener("click", onPage);
-    page.addEventListener("pointermove", onMouse);
-    page.addEventListener("pointerleave", onMouseGone);
+    look();
+    for (const element of [ground.current!, ...elements.current]) observer.observe(element);
+    let looking = 0, scrolling = 0;
+    const changes = new MutationObserver(() => { looking ||= requestAnimationFrame(() => { looking = 0; look(); }); });
+    changes.observe(document.body, { childList: true, subtree: true });
+    const onScroll = () => { if (elements.current.length) scrolling ||= requestAnimationFrame(() => { scrolling = 0; fit(); }); };
+    const events: [keyof WindowEventMap, (event: never) => void][] = [["click", onPage], ["pointermove", onMouse], ["pointerdown", onPress], ["pointerup", onRelease], ["pointercancel", onRelease], ["scroll", onScroll]];
+    for (const [name, on] of events) window.addEventListener(name, on as EventListener, true);
+    document.documentElement.addEventListener("pointerleave", onMouseGone);
     return () => {
       observer.disconnect();
-      page.removeEventListener("click", onPage);
-      page.removeEventListener("pointermove", onMouse);
-      page.removeEventListener("pointerleave", onMouseGone);
+      changes.disconnect();
+      for (const frame of [looking, scrolling, following.current]) cancelAnimationFrame(frame);
+      for (const [name, on] of events) window.removeEventListener(name, on as EventListener, true);
+      document.documentElement.removeEventListener("pointerleave", onMouseGone);
     };
   }, [choice.scale, character]);
 
@@ -181,17 +270,49 @@ export function Pet() {
     if (to.doing === "stand" || to.doing !== at.doing || to.act?.part !== at.act?.part) play();
   };
 
+  // A new message at the bottom of the screen, in its middle; where that would cover it, it gets up on it.
+  useEffect(() => {
+    if (news === heard.current) return;
+    heard.current = news;
+    if (!news) return;
+    refit.current();
+    const pet = state.current!, reacts = (to: State) => told(to, who.current, place.current, news.type, spot({ clientX: window.innerWidth / 2, clientY: 0 })[0]);
+    if (reacts(pet) === pet) return;
+    const middle = pet.x + BODY.width / 2, messages = (place.current.floors ?? []).filter((f, i) => isStill(elements.current[i]) && f.to >= f.from);
+    const covered = pet.doing !== "peek" && messages.some(f => pet.y < f.height && middle + GIRTH > f.from && middle - GIRTH < f.to), [top] = messages;
+    tell(reacts(covered ? goTo(pet, who.current, place.current, Math.max(top.from, Math.min(top.to, middle)), top.height) : pet));
+  }, [news]);
+
   /** Where that is, in the picture's pixels: from the left, and up from the ground. */
   const spot = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
     const { left, bottom } = ground.current!.getBoundingClientRect();
     return [(clientX - left) / size.current, (bottom - clientY) / size.current] as const;
   };
 
-  /** Anywhere on the page that does nothing else. */
-  const onPage = (event: globalThis.MouseEvent) => {
-    if ((event.target as Element).closest("button, a, input")) return;
-    tell(goTo(state.current!, who.current, place.current, ...spot(event)));
+  /** A dialog is open, and where it stays: out of its way. */
+  const makeWay = () => {
+    const pet = state.current!, { floors = [], room, ground: beside } = place.current, [edge] = floors;
+    if (pet.doing === "held" || pet.doing === "peek") return;
+    if (edge && edge.to >= edge.from) return tell(goTo(pet, who.current, place.current, edge.from + (edge.to - edge.from) * ALONG, edge.height));
+    if (beside) return tell(goTo(pet, who.current, place.current, (beside.from + beside.to) / 2));
+    if (!who.current.peeks || !window.matchMedia("(width < 40rem)").matches) return;
+    aside.current = true;
+    tell(putAway(pet, pet.x > room / 2 ? "right" : "left", (place.current.ceiling + BODY.height) * ASIDE));
   };
+
+  /** Anywhere on the page: at home, where that does nothing else, it goes there; elsewhere it answers it. */
+  const onPage = (event: globalThis.MouseEvent) => {
+    const at = event.target as Element;
+    // Its own, or from the keyboard: that's nowhere.
+    if (ground.current!.contains(at) || !event.detail) return;
+    const goes = atHome.current && !dialog.current && at.closest("main") && !at.closest("button, a, input");
+    tell((goes ? goTo : noticed)(state.current!, who.current, place.current, ...spot(event)));
+  };
+  /** While something else on the page is dragged, it isn't in the way of where that's dropped. */
+  const onPress = (event: globalThis.PointerEvent) => {
+    if (!ground.current!.contains(event.target as Element)) button.current!.style.pointerEvents = "none";
+  };
+  const onRelease = () => { button.current!.style.pointerEvents = ""; };
 
   /** A hand moves over its head, or somewhere else: enough strokes pet it (a finger already does), and
    *  its head goes with them. */
@@ -263,17 +384,29 @@ export function Pet() {
     if (held.moved === null) return;
     notATap.current = true;
     played.current = performance.now();
-    tell(dropped(state.current!));
+    // The pointer taken away by the system isn't let go anywhere.
+    const side = event.type === "pointerup" ? letGoAt(state.current!, who.current, place.current, ...spot(event)) : null;
+    aside.current = false;
+    tell(side ? putAway(state.current!, side) : dropped(state.current!));
   };
   const onTap = (event: MouseEvent) => {
     event.stopPropagation();
-    if (!notATap.current) tell(tapped(state.current!, who.current, event.detail ? spot(event) : undefined));
+    if (!notATap.current && state.current!.doing === "peek") {
+      aside.current = false;
+      tell(comeOut(state.current!, who.current, place.current));
+    } else if (!notATap.current) tell(tapped(state.current!, who.current, event.detail ? spot(event) : undefined));
     notATap.current = false;
   };
 
   return (
     // What's round the pet (a spell's light) may be past the sides, but never scrolls the page.
-    <div ref={ground} className="pointer-events-none absolute inset-0 overflow-x-clip select-none">
+    // In front of dialogs and sheets while there's one, and of the phone's top bar then, else only of the pages and their bars. The hub's messages
+    // and open dropdowns are over it. At home the ground is above the version line.
+    <div
+      ref={ground}
+      className={`pointer-events-none fixed top-(--hub-top) right-0 left-(--hub-left) z-155 overflow-x-clip select-none [body:has([role=dialog])_&]:top-(--safe-top) [body:has([role=dialog])_&]:z-310
+        ${home ? "bottom-[calc(var(--safe-bottom)+3.25rem)] lg:bottom-[calc(var(--safe-bottom)+1.25rem)]" : "bottom-[calc(var(--safe-bottom)+var(--module-bottom-bar))]"}`}
+    >
       <div ref={body} className="absolute bottom-0 left-0">
         <canvas ref={picture} className="absolute max-w-none" />
         {/* The figure itself; however small, a finger's width to tap (`before`). */}
@@ -285,7 +418,7 @@ export function Pet() {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
-          className="pointer-events-auto absolute bottom-0 left-1/2 -translate-x-1/2 cursor-grab touch-none rounded-2xl [-webkit-touch-callout:none] before:absolute before:bottom-0 before:left-1/2 before:h-full before:min-h-11 before:w-full before:min-w-11 before:-translate-x-1/2 focus-visible:outline-2 focus-visible:outline-white/40 active:cursor-grabbing"
+          className="pointer-events-auto absolute bottom-0 left-1/2 -translate-x-1/2 cursor-grab touch-none rounded-2xl [-webkit-touch-callout:none] before:absolute before:bottom-0 before:left-1/2 before:h-full before:min-h-11 before:w-full before:min-w-11 before:-translate-x-1/2 data-peeking:before:h-[calc(100%+1rem)] data-peeking:before:w-[calc(100%+2.5rem)] focus-visible:outline-2 focus-visible:outline-white/40 active:cursor-grabbing"
         />
       </div>
     </div>

@@ -31,16 +31,25 @@ export interface Mover {
   acts: Act[];
   /** Where it's picked up, on its picture. */
   hold: number[];
-  /** The empty columns of its body, behind it and ahead of it, on its feet and in the hand; there also the
-   *  rows above it, besides ABOVE. Those may be past the page's edges, so that it gets to them itself. */
+  /** The empty columns of its body, behind it and ahead of it: those may be past the page's edges, so
+   *  that it gets to them itself. */
   spare: Spare;
-  heldSpare: Spare & { above: number };
+  /** Peeking from past an edge (its clips `peek`, from the side, and `peek.up`): at a side it's cut off
+   *  this far along its picture, and from below this high. Without it, it doesn't. */
+  peeks?: { from: number; low: number };
   /** Where its head is, standing or petted. */
   head: Part;
   /** What it does poked too often, or dropped from high up. */
   cross?: string;
   /** What it does on its way to another surface, through the air; without it, it leaps there. */
   flies?: string;
+  /** What it does to look at something, by how high that is from its head: from that many degrees up (0: level,
+   *  -90: right under it), the highest first. */
+  looks?: { does: string; from: number }[];
+  /** What it does when something on the page is clicked, short ones; without them, its answers to a tap. */
+  notices?: string[];
+  /** What it does when the hub shows a message, by its kind. */
+  told?: Record<News, string>;
 }
 
 /** The pet itself on its picture; the sheet's frames have more round it (size.ts). */
@@ -53,7 +62,19 @@ export interface Floor { from: number; to: number; height: number }
 /** Where the pet lives: how far right its body can be and how high it can be held, but for what's empty of
  *  it (Mover's `spare`), and what it can land on besides the ground; and where the mouse is, while it's
  *  there. */
-export interface Place { room: number; ceiling: number; floors?: Floor[]; mouse?: number }
+export interface Place {
+  room: number; ceiling: number; floors?: Floor[]; mouse?: number;
+  /** The part of the ground it may go about on, when that's not all of it. */
+  ground?: { from: number; to: number };
+  /** It stays on the surface it's on (a dialog's edge), and doesn't go to another by itself. */
+  kept?: boolean;
+  /** Where one works: it does less by itself, never runs, and stays longer where it's put. */
+  quiet?: boolean;
+}
+/** The kinds of the hub's messages (ToastType). */
+export type News = "info" | "success" | "warning" | "error";
+/** The edges it can peek from. */
+export type Side = "left" | "right" | "top" | "bottom";
 
 /** Somewhere to be: its body's left edge there, and how high that surface is. */
 interface Spot { x: number; y: number }
@@ -104,7 +125,19 @@ const FADES = 70;
 /** A stroke may go this far past its head. */
 const BESIDE = 12;
 /** How fast it comes in from past the edge, falling. */
-const COMES_IN = 0.04;
+const COMES_IN = 0.12;
+/** Let go with the pointer this near an edge, or with this much of it past a side, it's put away there; or flicked to a side at this speed, from the part of the page (0 to 1) next to that. */
+const RIM = 4, OUT = 16, FLICK = 0.5, FLICKED_FROM = 0.35;
+/** The hand lower than this, it goes below the ground: this much for each it's lower. */
+const LOW = 12, SINKS = 2.5;
+/** As high as it jumps in a hurry, instead of flying. */
+const JUMPS_UP = 75;
+/** How fast it gets to where it peeks from. */
+const SLIDES = 0.3;
+/** Something clicked: how often it looks there, and how often it runs there; else it does something. */
+const LOOKS_THERE = 0.55, GOES = 0.15;
+/** Rounds of standing where one works, after it was put down. */
+const PUT_ROUNDS = 8;
 /** The fastest it can be thrown. */
 const THROW = 0.45;
 
@@ -114,8 +147,10 @@ export interface Pet {
   y: number;
   /** 1 to the right, -1 to the left. */
   facing: 1 | -1;
-  doing: "stand" | "start" | "walk" | "run" | "stop" | "crouch" | "air" | "land" | "held" | "act" | "fly";
+  doing: "stand" | "start" | "walk" | "run" | "stop" | "crouch" | "air" | "land" | "held" | "act" | "fly" | "peek";
   frame: number;
+  /** Peeking: from there. On its way there, `target` isn't null. */
+  peeking: Side | null;
   /** Where it's going; null to stand. */
   target: number | null;
   /** Where it's going on another surface. */
@@ -150,6 +185,8 @@ export interface Pet {
   pokes: number;
   /** Its last answer to a tap: the next one is another, if it has any. */
   answered: string | null;
+  /** The way it turns for what it does next, when that's for something over there. */
+  towards: 1 | -1 | null;
 }
 
 /** That place, or the nearest its body can be, facing that way; or whichever way it turns there. */
@@ -160,8 +197,8 @@ export function within(x: number, { room }: Place, { behind, ahead }: Spare, fac
 const between = ([least, most]: number[], random: () => number) => least + Math.floor(random() * (most - least + 1));
 
 export const standingAt = (x: number): Pet => ({
-  x, y: 0, facing: 1, doing: "stand", frame: 0, target: null, goal: null, sent: null, trip: null, hurry: false, rest: REST_ROUNDS[0], act: null, wish: [],
-  vx: 0, vy: 0, swing: 0, swinging: 0, petting: false, hand: null, soothed: 0, peak: 0, shakes: 0, calm: 0, pokes: 0, answered: null,
+  x, y: 0, facing: 1, doing: "stand", frame: 0, peeking: null, target: null, goal: null, sent: null, trip: null, hurry: false, rest: REST_ROUNDS[0], act: null, wish: [],
+  vx: 0, vy: 0, swing: 0, swinging: 0, petting: false, hand: null, soothed: 0, peak: 0, shakes: 0, calm: 0, pokes: 0, answered: null, towards: null,
 });
 
 /** The highest thing under it to stand on. */
@@ -173,6 +210,8 @@ export const floorUnder = ({ floors = [] }: Place, x: number, y: number) =>
 
 /** Everything to stand on: the ground, and what's above it. */
 const surfaces = ({ room, floors = [] }: Place): Floor[] => [{ from: 0, to: room + BODY.width, height: 0 }, ...floors];
+/** How high the page's top is. */
+const topOf = ({ ceiling }: Place) => ceiling + BODY.height - ABOVE;
 /** The surface there, that high; the ground when there's none. */
 const surfaceAt = (place: Place, x: number, height: number) => {
   const all = surfaces(place), middle = x + BODY.width / 2;
@@ -180,7 +219,10 @@ const surfaceAt = (place: Place, x: number, height: number) => {
 };
 /** Where its left edge can be, for its middle to be on that surface. */
 const reach = (place: Place, { from, to, height }: Floor, who: Mover): [number, number] =>
-  height ? [within(from - BODY.width / 2, place, who.spare), within(to - BODY.width / 2, place, who.spare)] : [within(-Infinity, place, who.spare), within(Infinity, place, who.spare)];
+  height ? [within(from - BODY.width / 2, place, who.spare), within(to - BODY.width / 2, place, who.spare)] : [
+    within((place.ground?.from ?? -Infinity) - Math.min(who.spare.behind, who.spare.ahead), place, who.spare),
+    within((place.ground?.to ?? Infinity) - BODY.width + Math.min(who.spare.behind, who.spare.ahead), place, who.spare),
+  ];
 
 /** One round of the walk or run. The pet only stops or turns at the end of one, where its legs are as
  *  in the frames from standing to walking. */
@@ -193,7 +235,8 @@ function way({ x, target }: Pet, [least, most]: [number, number], step: number):
   if (Math.abs(left) <= step / 2) return 0;
   const side = left > 0 ? 1 : -1;
   const next = x + side * step;
-  return next < least || next > most ? 0 : side;
+  // Not past the end it goes to; it may still be on its way in.
+  return (side > 0 ? next > most : next < least) ? 0 : side;
 }
 
 /** Somewhere else to go on what it stands on: at least a few strides away where there's room for it. */
@@ -211,8 +254,8 @@ const begin = (pet: Pet, who: Mover, id: string, random: () => number): Pet => {
   const act = who.acts.find(a => a.id === id);
   if (!act) return standing(pet, REST_ROUNDS[0]);
   // Asleep it faces right, or its Z's would be the wrong way round.
-  const facing = act.asleep ? 1 : pet.facing;
-  return { ...pet, facing, doing: "act", frame: 0, act: { id, part: who.clips[`${id}.in`] ? "in" : "on", rounds: between(act.rounds, random) } };
+  const facing = act.asleep ? 1 : pet.towards ?? pet.facing;
+  return { ...pet, facing, towards: null, doing: "act", frame: 0, act: { id, part: who.clips[`${id}.in`] ? "in" : "on", rounds: between(act.rounds, random) } };
 };
 /** One of its ways to sleep. */
 const aSleep = (who: Mover, random: () => number) => {
@@ -220,16 +263,17 @@ const aSleep = (who: Mover, random: () => number) => {
   return ways[Math.floor(random() * ways.length)].id;
 };
 const fallAsleep = (pet: Pet, who: Mover, random: () => number): Pet => begin({ ...pet, calm: 0 }, who, aSleep(who, random), random);
-/** Done with what it did: on to what it does next, or it stands. */
+/** Done with what it did: on to what it does next, or it stands (and goes where it was sent first). */
 const after = (pet: Pet, who: Mover, random: () => number): Pet =>
-  pet.wish.length ? begin({ ...pet, wish: pet.wish.slice(1) }, who, pet.wish[0], random) : standing(pet, between(REST_ROUNDS, random));
+  pet.wish.length && !pet.goal ? begin({ ...pet, wish: pet.wish.slice(1) }, who, pet.wish[0], random) : standing(pet, between(REST_ROUNDS, random));
 const hop = (pet: Pet): Pet => ({ ...pet, doing: "crouch", frame: 0 });
 const falling = (pet: Pet): Pet => ({ ...pet, doing: "air", frame: 0, vx: 0, vy: 0, peak: pet.y, goal: null, trip: null });
 /** Off to its goal on another surface. */
 function depart(pet: Pet, who: Mover): Pet {
   const { x, y } = pet, goal = pet.goal!, away = goal.x - x;
   const off: Pet = { ...pet, target: null, facing: Math.abs(away) < 4 ? pet.facing : away > 0 ? 1 : -1 };
-  if (!who.flies) return hop(off);
+  // With something to react to there, it just jumps when that's low enough.
+  if (!who.flies || (pet.wish.length && Math.abs(away) <= LEAP && goal.y > y && goal.y - y <= JUMPS_UP)) return hop(off);
   const ms = Math.min(FLIGHT_MS[1], Math.max(FLIGHT_MS[0], Math.hypot(away, goal.y - y) / FLIES));
   return { ...off, doing: "fly", frame: 0, act: { id: who.flies, part: "in", rounds: 1 }, trip: { x, y, ms, at: 0 } };
 }
@@ -239,13 +283,14 @@ function decide(pet: Pet, place: Place, who: Mover, random: () => number): Pet {
   if (pet.calm >= CALM_MS && random() < 0.5) return fallAsleep(pet, who, random);
   const side = place.mouse === undefined ? pet.facing : place.mouse < pet.x + BODY.width / 2 ? -1 : 1;
   if (side !== pet.facing && random() < LOOKS) return { ...standing(pet, between(REST_ROUNDS, random)), facing: side };
-  const here = surfaceAt(place, pet.x, pet.y), others = surfaces(place).filter(s => s.from !== here.from || s.height !== here.height);
+  const here = surfaceAt(place, pet.x, pet.y), others = place.kept ? [] : surfaces(place).filter(s => s.from !== here.from || s.height !== here.height);
+  if (place.quiet && random() < 0.5) return standing(pet, between(REST_ROUNDS, random));
   if (here.height && pet.calm >= NAP_CALM_MS && random() < NAPS) return fallAsleep(pet, who, random);
   const [from, till] = reach(place, here, who), above = others.filter(s => s.height);
   if (others.length && random() < (till - from < 2 * stride(who, "walk") ? LEAVES : ROAMS)) {
     const among = here.height && above.length && random() < ONWARD ? above : others;
     const to = among[Math.floor(random() * among.length)], [least, most] = reach(place, to, who);
-    return { ...pet, frame: 0, goal: { x: Math.round(least + random() * (most - least)), y: to.height }, hurry: random() < 0.35, rest: 1 };
+    return { ...pet, frame: 0, goal: { x: Math.round(least + random() * (most - least)), y: to.height }, hurry: !place.quiet && random() < 0.35, rest: 1 };
   }
   const does = random();
   if (does < 0.12) return hop(pet);
@@ -254,7 +299,7 @@ function decide(pet: Pet, place: Place, who: Mover, random: () => number): Pet {
     let at = random() * acts.reduce((sum, a) => sum + a.often!, 0);
     return begin(pet, who, (acts.find(a => (at -= a.often!) < 0) ?? acts[0]).id, random);
   }
-  return { ...pet, frame: 0, target: elsewhere(pet.x, reach(place, here, who), stride(who, "walk"), random), hurry: random() < 0.35, rest: 1 };
+  return { ...pet, frame: 0, target: elsewhere(pet.x, reach(place, here, who), stride(who, "walk"), random), hurry: !place.quiet && random() < 0.35, rest: 1 };
 }
 
 /** The surface it's just come down on, by its place in `floors`, and how hard (0 to 1); -1 for the ground
@@ -267,11 +312,12 @@ export function touchdown(before: Pet, pet: Pet, { floors = [] }: Place) {
 }
 
 /** The clip it's in now, and whether that's played backwards. */
-function playing({ doing, frame, rest, vy, act, swing }: Pet, who: Mover): { name: string; back?: boolean } {
+function playing({ doing, frame, rest, vy, act, swing, peeking }: Pet, who: Mover): { name: string; back?: boolean } {
   switch (doing) {
     // It blinks every other round of standing.
     case "stand": return { name: rest % 2 ? "blink" : "stand" };
     case "stop": return { name: "start", back: true };
+    case "peek": return { name: peeking === "left" || peeking === "right" ? "peek" : "peek.up" };
     case "air": return { name: vy > 0 ? "rise" : "fall" };
     case "held": {
       const most = swings(who), step = Math.max(-most, Math.min(most, Math.round(swing * most)));
@@ -288,7 +334,7 @@ function playing({ doing, frame, rest, vy, act, swing }: Pet, who: Mover): { nam
 }
 
 /** Through the air or in the hand: it moves by the clock, whichever frame it's in. */
-export const aloft = ({ doing, act }: Pet) => doing === "air" || doing === "held" || (doing === "fly" && act!.part === "on");
+export const aloft = ({ doing, act, target }: Pet) => doing === "air" || doing === "held" || (doing === "peek" && target !== null) || (doing === "fly" && act!.part === "on");
 
 /** Its place on the sheet, and how long it's shown. */
 export function shown(pet: Pet, who: Mover) {
@@ -311,7 +357,8 @@ export function next(before: Pet, place: Place, who: Mover, wanders: boolean, ra
       // What it stood on is gone.
       if (floorUnder(place, x, pet.y) < pet.y) return falling({ ...pet, x });
       if (pet.sent) return goTo({ ...pet, x, sent: null }, who, place, pet.sent.x, pet.sent.height);
-      if (pet.wish.length) return begin({ ...pet, x, wish: pet.wish.slice(1) }, who, pet.wish[0], random);
+      // On its way to another surface, it does that there.
+      if (pet.wish.length && !pet.goal) return begin({ ...pet, x, wish: pet.wish.slice(1) }, who, pet.wish[0], random);
       let { target } = pet;
       if (pet.goal) {
         const away = pet.goal.x - x;
@@ -368,7 +415,14 @@ export function next(before: Pet, place: Place, who: Mover, wanders: boolean, ra
       return { ...pet, x: Math.round(x), y: floor, doing: "land", frame: 0, vx: 0, vy: 0, shakes: 0, wish: wish.length ? wish : pet.wish };
     }
     case "land":
-      return frame < who.clips.land.cells.length ? { ...pet, frame } : after(pet, who, random);
+      if (frame < who.clips.land.cells.length) return { ...pet, frame };
+      return place.quiet && !pet.wish.length ? standing(pet, PUT_ROUNDS) : after(pet, who, random);
+    case "peek": {
+      if (pet.target === null) return { ...pet, frame: frame % who.clips[playing(pet, who).name].cells.length, ...peeksAt(pet, place, who) };
+      const to = peeksAt(pet, place, who), step = (from: number, till: number) => from + Math.max(-SLIDES * ms, Math.min(SLIDES * ms, till - from));
+      const x = step(pet.x, to.x), y = step(pet.y, to.y);
+      return { ...pet, x, y, frame: 0, target: x === to.x && y === to.y ? null : pet.target };
+    }
     case "held": {
       // It trails behind the pointer, and swings to rest once that's still.
       const to = Math.max(-1, Math.min(1, (pet.vx * pet.facing) / SWING_SPEED));
@@ -391,13 +445,84 @@ export function next(before: Pet, place: Place, who: Mover, wanders: boolean, ra
       if (act.part === "on" && soothed >= SOOTHED_MS) return finished({ ...pet, hand: null, wish: [aSleep(who, random)] }, who);
       if (act.part === "on" && pet.petting && pet.hand !== null && isPetted(act.id, who)) return { ...pet, frame: pet.hand };
       if (frame < who.clips[name].cells.length) return { ...pet, frame };
-      if (act.part === "in") return { ...pet, frame: 0, act: { ...act, part: "on" } };
+      if (act.part === "in") {
+        const on: Pet = { ...pet, frame: 0, act: { ...act, part: "on" } };
+        // Something else came up while it was getting to it.
+        return pet.wish.length || pet.goal || pet.target !== null ? finished(on, who) : on;
+      }
       if (act.part === "on" && pet.petting) return { ...pet, frame: 0 };
       if (act.part === "on" && act.rounds > 1) return { ...pet, frame: 0, act: { ...act, rounds: act.rounds - 1 } };
       if (act.part === "on" && who.clips[`${act.id}.in`]) return { ...pet, frame: 0, act: { ...act, part: "out" } };
       return after(pet, who, random);
     }
   }
+}
+
+/** Where it is, peeking. */
+function peeksAt({ x, y, peeking, facing }: Pet, place: Place, who: Mover): Spot {
+  const { from, low } = who.peeks!;
+  switch (peeking) {
+    case "left": return { x: -from, y: Math.max(0, Math.min(place.ceiling, y)) };
+    case "right": return { x: Math.max(0, place.room) + from, y: Math.max(0, Math.min(place.ceiling, y)) };
+    case "bottom": return { x: within(x, place, who.spare, facing), y: -low };
+    // Upside down, its feet up there.
+    default: return { x: within(x, place, who.spare, facing), y: topOf(place) - BODY.height + low };
+  }
+}
+/** Put away past an edge: it peeks from there until it's called or taken back; `y`: how high, at a side. */
+export const putAway = (pet: Pet, side: Side, y = pet.y): Pet => ({
+  ...pickedUp(pet), doing: "peek", y, peeking: side, target: 0, facing: side === "left" ? 1 : side === "right" ? -1 : pet.facing,
+});
+/** The edge it's put away at when it's let go with the pointer there; null: it's on the page. */
+export function letGoAt(pet: Pet, who: Mover, place: Place, x: number, height: number): Side | null {
+  if (!who.peeks) return null;
+  const wide = Math.max(0, place.room) + BODY.width, inside = within(pet.x, place, who.spare, pet.facing);
+  if (x <= RIM || inside - pet.x > OUT || (pet.vx <= -FLICK && x < wide * FLICKED_FROM)) return "left";
+  if (x >= wide - RIM || pet.x - inside > OUT || (pet.vx >= FLICK && x > wide * (1 - FLICKED_FROM))) return "right";
+  if (height >= topOf(place) - RIM) return "top";
+  return height <= RIM ? "bottom" : null;
+}
+/** Called back from where it peeks: a hop onto the page, or from high up a flight down. */
+export function comeOut(pet: Pet, who: Mover, place: Place): Pet {
+  const out: Pet = { ...pickedUp(pet), doing: "stand" };
+  if (pet.y <= HIGH / 2) return { ...dropped(out), vy: Math.max(JUMP, upFrom(pet.y)) };
+  const x = Math.round(within(pet.x + (pet.peeking === "left" ? NEAR : pet.peeking === "right" ? -NEAR : 0), place, who.spare));
+  return depart({ ...out, goal: { x, y: floorUnder(place, x, pet.y) } }, who);
+}
+/** How fast it has to leave from below the ground to come down on it. */
+const upFrom = (y: number) => Math.sqrt(2 * GRAVITY * Math.max(0, OUT - y));
+
+/** Something on the page was clicked there, and it always answers: it looks there, up or down as it has to, does
+ *  something of its own, another thing every time, or runs there on what it stands on. Looking at the last one it
+ *  turns to this at once; whatever else it's doing it finishes or gets up from first, and asleep it wakes. */
+export function noticed(pet: Pet, who: Mover, place: Place, x: number, height: number, random = Math.random): Pet {
+  if (pet.doing === "peek") return pet.target === null ? { ...pet, frame: 1 } : pet;
+  if (pet.doing === "held" || pet.petting) return pet;
+  const away = x - pet.x - BODY.width / 2, facing = Math.abs(away) < 4 ? pet.facing : away < 0 ? -1 : 1, luck = random();
+  const up = (Math.atan2(height - pet.y - (who.head.low + who.head.high) / 2, Math.abs(away)) * 180) / Math.PI;
+  const look = who.looks?.find(({ from }) => up >= from)?.does, sees = !!who.looks?.some(({ does }) => does === pet.act?.id);
+  if (sees && pet.act!.part === "in" && pet.act!.id === look && pet.facing === facing) return pet;
+  const stands = (pet.doing === "stand" && pet.target === null && !pet.goal && !pet.sent) || (sees && pet.act!.part !== "in");
+  const now: Pet = { ...(stands ? { ...standing(pet, Math.max(1, pet.rest)), facing } : pet), calm: 0 };
+  if (stands && luck >= LOOKS_THERE && luck < LOOKS_THERE + GOES) {
+    const [least, most] = reach(place, surfaceAt(place, pet.x, pet.y), who), target = Math.round(Math.max(least, Math.min(most, x - BODY.width / 2)));
+    if (Math.abs(target - pet.x) > stride(who, "run")) return { ...now, wish: [], target, hurry: true, rest: 0 };
+  }
+  const own = (who.notices ?? who.acts.filter(a => a.answer === true).map(a => a.id)).filter(id => id !== pet.answered);
+  const other = !look || luck >= LOOKS_THERE + GOES ? own[Math.floor(random() * own.length)] : undefined, does = other ?? look;
+  if (!does) return stands ? hop(now) : pet;
+  return finished({ ...now, ...(pet.goal || pet.sent || place.kept ? {} : staying(pet)), answered: other ?? pet.answered, wish: [does], towards: facing }, who);
+}
+
+/** The hub shows a message, that far along: it turns to it and is glad, curious or startled, once it's done
+ *  with its stride. On its way to another surface or a dialog's it gets there first; only bad news wakes it. */
+export function told(pet: Pet, who: Mover, place: Place, news: News, x: number): Pet {
+  if (pet.doing === "peek") return pet.target === null ? { ...pet, frame: 1 } : pet;
+  if (pet.doing === "held" || pet.petting || (isSleep(pet.act?.id, who) && news !== "warning" && news !== "error")) return pet;
+  const does = who.told?.[news], still = pet.doing === "stand" || pet.doing === "act";
+  const turned: Pet = { ...pet, calm: 0, towards: null, facing: !still || isSleep(pet.act?.id, who) ? pet.facing : x < pet.x + BODY.width / 2 ? -1 : 1 };
+  if (!does) return pet.doing === "stand" && pet.target === null && !pet.goal ? hop(turned) : pet;
+  return finished({ ...turned, ...(pet.goal || place.kept ? {} : staying(pet)), wish: [does] }, who);
 }
 
 /** Has it finish what it's doing, unless that goes on to its end. */
@@ -409,6 +534,7 @@ function finished(pet: Pet, who: Mover): Pet {
 /** Sent to a place: `x` is where its middle should be, on the first thing to stand on from that
  *  height down. In the air it comes down first. */
 export function goTo(pet: Pet, who: Mover, place: Place, x: number, height = 0): Pet {
+  if (pet.doing === "peek") return pet;
   if (pet.doing === "air" || pet.doing === "fly" || pet.doing === "crouch") return { ...pet, sent: { x, height } };
   const left = within(x - BODY.width / 2, place, who.spare), y = floorUnder(place, left, height);
   const to = surfaceAt(place, left, y), here = surfaceAt(place, pet.x, pet.y);
@@ -429,7 +555,7 @@ const onIt = ({ x, y, facing }: Pet, px: number, height: number) => [facing === 
 /** Tapped, `at` that point (from the left, and up from the ground) if it's known: it answers, once it
  *  stands; asleep it wakes up, and poked too often it's cross. */
 export function tapped(pet: Pet, who: Mover, at?: readonly [number, number], random = Math.random): Pet {
-  const pokes = pet.pokes + 1, touched = { ...pet, pokes, calm: 0, ...staying(pet) };
+  const pokes = pet.pokes + 1, touched = { ...pet, pokes, calm: 0, towards: null, ...staying(pet) };
   if (isSleep(pet.act?.id, who)) return finished(touched, who);
   if (who.cross && pokes >= POKES && pet.act?.id !== who.cross) return finished({ ...touched, pokes: 0, wish: [who.cross] }, who);
   const [along, up] = at ? onIt(pet, ...at) : [-1, -1];
@@ -445,7 +571,7 @@ export function tapped(pet: Pet, who: Mover, at?: readonly [number, number], ran
  *  asleep, or about to be, it sleeps on. */
 export function petted(pet: Pet, who: Mover, random = Math.random): Pet {
   const ways = who.acts.filter(a => a.petted);
-  if (!ways.length) return pet;
+  if (!ways.length || pet.doing === "peek") return pet;
   const { id, part } = pet.act ?? {};
   if ((part !== "out" && (isPetted(id, who) || isSleep(id, who))) || isSleep(pet.wish[0], who)) return { ...pet, petting: true, calm: 0 };
   return finished({ ...pet, petting: true, calm: 0, ...staying(pet), wish: [ways[Math.floor(random() * ways.length)].id] }, who);
@@ -469,20 +595,22 @@ export function overHead(pet: Pet, { head: { from, to, low, high } }: Mover, px:
 }
 
 /** Picked up. */
-export const pickedUp = (pet: Pet): Pet => ({ ...pet, doing: "held", frame: 0, act: null, wish: [], target: null, goal: null, sent: null, trip: null, vx: 0, vy: 0, swing: 0, swinging: 0, petting: false, hand: null, soothed: 0, shakes: 0, calm: 0, pokes: 0 });
+export const pickedUp = (pet: Pet): Pet => ({ ...pet, doing: "held", frame: 0, towards: null, peeking: null, act: null, wish: [], target: null, goal: null, sent: null, trip: null, vx: 0, vy: 0, swing: 0, swinging: 0, petting: false, hand: null, soothed: 0, shakes: 0, calm: 0, pokes: 0 });
 
 /** In the hand, `ms` after the last time: it's held at `x`, that high off the ground. */
 export function heldAt(pet: Pet, who: Mover, place: Place, x: number, height: number, ms: number): Pet {
   const [hx, hy] = who.hold;
-  const at = within(x - (pet.facing === 1 ? hx : BODY.width - hx), place, who.heldSpare, pet.facing);
-  const y = Math.min(Math.max(0, place.ceiling + who.heldSpare.above), Math.max(0, height - (BODY.height + ABOVE - hy)));
+  // The hand stays on the page; the pet can hang past its edges, to be put away there.
+  const at = Math.max(0, Math.min(Math.max(0, place.room) + BODY.width, x)) - (pet.facing === 1 ? hx : BODY.width - hx);
+  const hand = Math.max(0, Math.min(topOf(place), height));
+  const y = hand < LOW ? (hand - LOW) * SINKS : Math.max(0, hand - (BODY.height + ABOVE - hy));
   const speed = ms > 0 ? (at - pet.x) / ms : 0, vx = pet.vx * 0.7 + speed * 0.3;
   const shook = Math.abs(speed) > SHAKE_SPEED && Math.sign(speed) !== Math.sign(pet.vx) && Math.abs(pet.vx) > DRAGS;
   return { ...pet, x: at, y, vx, shakes: pet.shakes + (shook ? 1 : 0), calm: 0 };
 }
 
 /** Let go: it falls, with what it was thrown with. */
-export const dropped = (pet: Pet): Pet => ({ ...pet, doing: "air", frame: 0, vx: Math.max(-THROW, Math.min(THROW, pet.vx)), vy: 0, peak: pet.y });
+export const dropped = (pet: Pet): Pet => ({ ...pet, doing: "air", frame: 0, vx: Math.max(-THROW, Math.min(THROW, pet.vx)), vy: pet.y < 0 ? upFrom(pet.y) : 0, peak: pet.y });
 
 // ---- The same, to look at in the settings ----
 
@@ -529,6 +657,7 @@ export function previews(who: Mover): Preview[] {
     { id: "fall", name: "Falling", frames: clip("fall") },
     { id: "land", name: "Landing", frames: [...flight(24, 0), ...clip("land"), ...clip("stand").slice(0, 3)] },
     { id: "held", name: "Dragged", frames: carried(), more: Object.keys(who.clips).filter(name => name.startsWith("held.")).flatMap(name => clip(name)) },
+    ...(who.peeks ? [{ id: "peek", name: "Peeking", frames: clip("peek"), more: clip("peek.up") }] : []),
     ...who.acts.map(act),
   ];
   return all.map(({ more = [], ...preview }) => {

@@ -16,8 +16,10 @@ const COLOURS = {
   D: [198, 128, 88], E: [142, 143, 138], F: [144, 140, 162], G: [94, 208, 156], H: [218, 140, 115], I: [175, 125, 183],
   J: [171, 169, 169], K: [109, 198, 223], L: [227, 183, 120], M: [177, 182, 205], N: [254, 184, 153], O: [208, 160, 224],
   P: [202, 200, 201], Q: [209, 207, 217], R: [255, 240, 164], S: [225, 225, 225], T: [254, 236, 208], U: [255, 255, 255],
-  // The spell's light, a blush, and the book's paper in the shade.
-  "$": [150, 250, 205], "%": [66, 196, 156], "!": [240, 128, 118], ":": [226, 214, 190],
+  // The flower field: petals pink and lavender, each light and in the shade, their nearly white light, and the grass between.
+  1: [249, 208, 240], 2: [228, 162, 224], 3: [206, 190, 251], 4: [168, 148, 234], 5: [255, 243, 253], 6: [172, 174, 96], 7: [130, 134, 58],
+  // The spell's light, the staff's when it goes, a blush, and the book's paper in the shade.
+  "$": [150, 250, 205], "%": [66, 196, 156], "&": [178, 232, 255], "!": [240, 128, 118], ":": [226, 214, 190],
 };
 /** Where the picture's corner is in the frame: its ground on the frame's last row, and the body, not
  *  the staff, about the middle it turns round. All below is in the picture's own pixels. */
@@ -59,12 +61,10 @@ const FACES = {
   yawn: [...SHUT, "", "   mm", "   mm"],
   up: ["###HHH#", "#MnTNTn", "HUGTTTG", "NTTTTTH"],
   upShut: ["HHHHHHH", "###HHH#", "HNNTTNN", "NTTTTTH"],
-  high: ["###HHH#", "#MnTNTn", "HUGTTTG", "NTTTTTH", "NTNHTTH", "NTTTTHN", "#NTTTN#"],
-  highShut: ["HHHHHHH", "###HHH#", "HNNTTNN", "NTTTTTH", "NTNHTTH", "NTTTTHN", "#NTTTN#"],
   low: ["tHttttH", "###HHH#", "#MnTNTn", "HUGTTTG", "#NTTTN#"],
   lowShut: ["tHttttH", "HHHHHHH", "###HHH#", "HNNTTNN", "#NTTTN#"],
 };
-const FACE_ROW = { up: 25, upShut: 25, high: 24, highShut: 24 };
+const FACE_ROW = { up: 25, upShut: 25 };
 
 const hat = body.only((x, y, c) => y >= 14 && y <= 23 && (y <= 20 || (y === 21 && c !== "R") || (y === 22 && x <= 17) || (y === 23 && x <= 15)));
 /** Without the hat. */
@@ -80,13 +80,14 @@ const crown = ellipse(21.3, 25, 8.7, 7.6, (dx, dy) => {
 const AHOGE = ["  tD", " tL ", " D  ", " tD "];
 const ahogeOn = (paper, bend) => AHOGE.reduce((on, line, i) => on.write(19 + Math.round(bend * [1, 0.6, 0.2, 0][i]), 14 + i, [line]), paper);
 const hatless = body.only((x, y, c) => hat.get(x, y) !== c);
-/** The body with that face; without the hat its ahoge is bent by `ahoge`. */
-function faced(face, ahoge = 0) {
-  const paper = new Paper();
-  if (BARE) paper.lay(crown).lay(hatless);
+/** The body with that face; without the hat its ahoge is bent by `ahoge`. The hat can be `tipped` off, so much higher. */
+function faced(face, ahoge = 0, tipped = 0) {
+  const paper = new Paper(), off = BARE || tipped > 0;
+  if (off) paper.lay(crown).lay(hatless);
   else paper.lay(body);
   if (face) paper.write(20, FACE_ROW[face] ?? 26, FACES[face]);
-  return BARE ? ahogeOn(paper, ahoge) : paper;
+  if (off) ahogeOn(paper, ahoge);
+  return !BARE && off ? paper.lay(shifted(hat, 0, -tipped)) : paper;
 }
 
 // ---- The cloth: nothing at the top of a part, all of it at its end, and the end a little behind. ----
@@ -174,17 +175,20 @@ const GRIP = [35.5, 44];
  * down; `lean`: how far forward a row is for each it's above the hips; `back`: how far back a row of the
  * head is for each it's above the neck. The staff
  * is held `lift` higher in the hand, leaning by `tilt` or turned by `swung`; or `empty`: no staff.
- * `flown`, `tossed`: how far up the cape and the hair fly, in radians; `taut`: it's held by the cape.
+ * `flown`, `tossed`: how far up the cape and the hair fly, in radians; `billow`: how much wider the skirt's hem is,
+ * full of air, as low as ever; `taut`: it's held by the cape.
+ * `arm`: the arm that lies over its belly raised from there instead: its elbow on the picture, and how far the
+ * forearm has turned up from lying there, in radians, and how long that is.
  * `ahoge`: how far that bends; by itself it goes a little with the hair. `hung`: all of it turned about a point, the angle and where; the legs are
  * drawn after that, or turning them would spoil the pumps, and the staff stays upright in the hand, as
  * it is on the picture.
  */
 function figure({
   feet, limbs, moved = 0, bob = 0, breath = 0, lift = 0, staffBob = bob, tilt = 0, swung = 0, empty = false, turn = 0, cape: caped = {}, locks = {},
-  ribbons = {}, face, lean = 0, back = 0, flown = 0, tossed = 0, taut = false, hung,
+  ribbons = {}, face, lean = 0, back = 0, flown = 0, tossed = 0, billow = 0, tipped = 0, taut = false, hung, arm,
   ahoge = tossed > 0.9 ? 1 : tossed > 0.1 ? -Math.min(2, 4 * tossed) : sway(0.75, { turn, late: 1.9, ...locks }),
 }) {
-  const whole = new Paper(), paper = new Paper();
+  const whole = new Paper(), paper = new Paper(), dressed = arm ? faced(face, ahoge, tipped).write(...WITHOUT_ARM) : faced(face, ahoge, tipped);
   const leaning = v => Math.round(lean * Math.max(0, 52 - v)) - Math.round(back * Math.max(0, 34 - v));
   const hang = part => (hung ? turned(part, ...hung) : part);
   const putLeg = which => {
@@ -222,11 +226,11 @@ function figure({
     if (taut) paper.put(tautCape);
     else paper.lay(place(turned(cape, flown, [14, 43])));
     // What was behind the cape's fold gets its edge.
-    const rest = place(faced(face, ahoge).only((x, y) => !isCape(x, y)));
+    const rest = place(billowing(dressed.only((x, y) => !isCape(x, y)), billow));
     paper.lay(rest);
     rest.each((x, y, c) => { if (y - bob >= 40 && filledAt(c) && paper.get(x - 1, y) === ".") paper.set(x - 1, y, "#"); });
   } else {
-    paper.lay(faced(face, ahoge).bent((x, y) => {
+    paper.lay(dressed.bent((x, y) => {
       const v = above(y - bob);
       let u = x - moved - leaning(v);
       // The cape hangs from the shoulder: all of it swings at its far edge, nothing at the waist.
@@ -239,8 +243,27 @@ function figure({
     return [x - moved - leaning(v) - sway(part01(v, 28, 38), { turn, late: 2, ...locks }), v];
   }));
   paper.lay(empty ? hand : glove, moved + leaning(GRIP[1]), bob);
+  if (arm) paper.put(raised([arm[0][0] + moved, arm[0][1] + bob], arm[1], arm[2], [16 + moved, 40 + bob]));
   return whole.lay(hang(paper));
 }
+/** The shirt, the cape's inside and the belt where that arm lies over them on the picture. */
+const WITHOUT_ARM = [14, 42, ["##fkJJUU", "#fk#JSUUU", "#fk#JJSSUU"]];
+/** Its glove open, seen from the palm, over the wrist. */
+const OPEN = paperOf([".v.v..", ".vovov", ".ooovo", ".oooo.", "..oo.."]);
+/** That arm up in front of it: the sleeve from under the collar's edge to the elbow and on to the wrist, as thin as the
+ *  other one's, and its glove, open once it's up. */
+function raised(elbow, angle, long, shoulder) {
+  const wrist = [elbow[0] + long * Math.cos(angle), elbow[1] - long * Math.sin(angle)];
+  const paper = limb([[...shoulder, 1.4], [...elbow, 1.3], [...wrist, 1]], side => (side > 0.3 ? "J" : "U"));
+  if (angle < 1.1) return paper.put(ellipse(wrist[0] + 1.6 * Math.cos(angle), wrist[1] - 1.6 * Math.sin(angle), 1.7, 1.5, () => "o"));
+  return paper.put(shifted(OPEN, Math.round(wrist[0]) - 3, Math.round(wrist[1]) - 5));
+}
+/** The skirt from the waist down that much wider at its hem, round its middle, its sides curving up a little. */
+const billowing = (part, much) => (much ? part.bent((x, y) => {
+  if (y < 48) return [x, y];
+  const u = Math.round(22 + (x - 22) / (1 + much * part01(y, 47, 55)));
+  return [u, y + (Math.abs(x - 22) > 10 ? 1 : 0)];
+}) : part);
 const filledAt = c => c !== "." && c !== "#";
 const onFrame = paper => new Paper().lay(paper, LEFT, TOP);
 const shifted = (paper, dx, dy) => new Paper().lay(paper, Math.round(dx), Math.round(dy));
@@ -307,9 +330,17 @@ const rise = frames(2, i => figure({
   cape: { blown: 1.5, swing: 0 }, locks: { blown: 2, swing: 0 }, ribbons: { blown: -1, swing: 0 }, turn: i,
 }));
 const fall = frames(4, (i, t) => figure({
-  feet: { far: [3, 5 + (i % 2)], near: [-3, 3 - (i % 2)] }, moved: 1, lift: 4, swung: -0.12, face: "wide",
+  feet: { far: [3, 5 + (i % 2)], near: [-3, 3 - (i % 2)] }, moved: 1, lift: 4, swung: -0.12, face: "wide", billow: 0.62 + 0.12 * Math.sin(TURN * t - 0.5),
   flown: 1.15 + 0.16 * Math.sin(TURN * t), tossed: 1.25 + 0.2 * Math.sin(TURN * t - 1), ribbons: { blown: 0, swing: 1 }, turn: TURN * t,
 }));
+/** Pushed from behind: tipped forward, feet kicking for the ground, cape and hair left behind. */
+const shoved = frames(4, (i, t) => {
+  const kick = Math.sin(TURN * t);
+  return figure({
+    feet: { far: [7 + 2 * kick, 6 - 2 * kick, 0], near: [-8 + 2 * kick, 8 + 2 * kick] }, moved: 1, lift: 5, swung: 0.42, lean: 0.26, face: "wide",
+    flown: 0.85 + 0.14 * Math.sin(TURN * t), tossed: 0.75 + 0.16 * Math.sin(TURN * t - 1), ribbons: { blown: -3, swing: 0 }, turn: TURN * t,
+  });
+});
 const land = [[7, "shut"], [6, "shut"], [4], [2], [1]].map(([bob, face], i) => {
   const paper = crouching(bob, { face, flown: i < 2 ? 0.7 - i * 0.4 : 0, tossed: i < 2 ? 0.6 - i * 0.3 : 0 });
   if (i < 4) dust(paper, 14, 34, GROUND, i / 4);
@@ -638,7 +669,7 @@ const looking = (back, face, shut) => {
     out: [turning(0.72), turning(0.33)].map(more => standing(0, 0, more)),
   };
 };
-const lookHigh = looking(0.27, "high", "highShut"), lookUp = looking(0.18, "up", "upShut"), lookAhead = looking(-0.1, undefined, "shut"), lookDown = looking(-0.16, "low", "lowShut");
+const lookUp = looking(0.18, "up", "upShut"), lookDown = looking(-0.16, "low", "lowShut");
 /** Two jumps for joy, the staff up, glitter round it. */
 const HOPS = [0, 0, 3, 6, 7, 6, 3, 0];
 const cheer = frames(20, i => {
@@ -702,6 +733,49 @@ const recover = [[1.25, FOOT, 12], [1, 29, 11], [0.7, 30, 9], [0.35, 32, 6], [0.
   return paper;
 });
 
+// ---- Without the staff ----
+
+/** The staff by itself, where it stands when it's held. */
+const planted = staff.only((x, y) => x > 30 || y < 57);
+/** From 0 to 1, another for every pixel and always the same. */
+const scattered = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+/** It going in light blue magic, `t` of the way (0 to 1): from its foot up it turns to light, which comes apart
+ *  and flies up as sparks; a ring of the light goes up with it. */
+function vanishing(t) {
+  const paper = new Paper(), front = t * 1.75;
+  /** How long ago the light got to that height. */
+  const since = y => front - (GROUND - y) / 72;
+  planted.each((x, y, c) => {
+    const lit = since(y) - 0.12 * scattered(x, y);
+    if (lit < 0) paper.set(x, y, c);
+    else if (lit < 0.42 + 0.4 * scattered(y, x)) paper.set(x, y, lit < 0.1 ? "K" : lit < 0.3 ? "&" : "U");
+  });
+  for (let i = 0; i < 16; i++) {
+    const from = GROUND - 2 - i * 4, gone = since(from) - 0.2;
+    if (gone < 0 || gone > 0.75) continue;
+    const x = Math.round(37 + 5 * Math.sin(i * 2.4) + 9 * gone * Math.sin(i * 1.7)), y = Math.round(from - 14 * gone);
+    if (i % 3 === 0 && gone > 0.1 && gone < 0.45) paper.write(x - 2, y - 2, ["  K  ", "  &  ", "K&U&K", "  &  ", "  K  "]);
+    else paper.set(x, y, gone < 0.35 ? "U" : gone < 0.55 ? "&" : "K");
+  }
+  const ring = GROUND - front * 72;
+  if (t > 0 && ring > GROUND - 62) for (let i = 0; i < 60; i++) {
+    const a = (TURN * i) / 60;
+    paper.set(Math.round(37 + 8 * Math.cos(a)), Math.round(ring + 2 * Math.sin(a)), Math.sin(a) > 0 ? "&" : "K");
+  }
+  return paper;
+}
+/** It lets go of its staff, which goes: the start of everything it does without one. Backwards it comes back. */
+const letGo = frames(9, i => vanishing(i / 8).lay(figure({ empty: true, face: i > 1 && i < 8 ? "happy" : undefined })));
+
+// ---- Sitting on the edge of a card ----
+
+/** How much lower than over its staff: what it sits on is as high as the ground, its legs are over the edge. */
+const EDGE = 16;
+/** Sitting as it does on the staff, on that edge, `drop` lower. */
+const onEdge = (t, { calm, drop = 0, ...more } = {}) => shifted(figure({ limbs: dangling(t, calm), empty: true, turn: TURN * t, ...more }), 0, EDGE + drop);
+const perch = frames(24, (i, t) => onEdge((t * 2) % 1, { face: i === 9 || i === 10 ? "shut" : i > 13 && i < 21 ? "happy" : undefined, breath: i % 12 > 5 ? 1 : 0 }));
+const sitDown = [...letGo, crouching(3, { empty: true }), crouching(6, { empty: true }), onEdge(0, { drop: -5, tossed: 0.2 }), onEdge(0, { drop: 1, face: "shut" }), onEdge(0)];
+
 // ---- Its head petted ----
 
 const petted = (down, t, face, ahoge) => figure({ face, breath: down, turn: TURN * t, cape: { swing: 0 }, locks: { swing: 0 }, ahoge });
@@ -745,7 +819,7 @@ const spell = frames(32, i => {
   if (grown > 0.1) circle(paper, grown, t * 0.7, false);
   motes(paper, t, much, false);
   paper.lay(figure({
-    face: i > 3 && i < 21 ? "shut" : i >= 21 && i < 31 ? "happy" : undefined, lift: raised, turn: TURN * t * 2,
+    face: i > 3 && i < 21 ? "shut" : undefined, lift: raised, turn: TURN * t * 2,
     flown: up > 0.1 ? 0.55 * up + 0.08 * wave : 0, tossed: up > 0.1 ? 0.6 * up + 0.1 * Math.sin(TURN * t * 4 - 1) : 0,
   }));
   // The staff's eye lights up, then flashes.
@@ -760,19 +834,194 @@ const spell = frames(32, i => {
   return paper;
 });
 
+// ---- Stretching ----
+
+/** Up from its sleep: a yawn, then up on its toes, that arm as high as it goes and the other on the staff, and down again, awake. */
+const stretch = frames(26, (i, t) => {
+  const up = ease(part01(i, 4, 11)) * (1 - ease(part01(i, 19, 24))), shiver = i > 11 && i < 18 && i % 2 ? 1 : 0;
+  return figure({
+    feet: up > 0.3 ? { far: [2, 0, 20], near: [-4, 0, 20] } : undefined, bob: -Math.round(2 * up), staffBob: 0, back: 0.1 * up,
+    face: i < 3 ? "shut" : i < 12 ? "yawn" : i < 21 ? "shut" : i < 24 ? "happy" : undefined, turn: TURN * t, ahoge: Math.round(2 * up) - shiver,
+    arm: up > 0.05 ? [[mix(14, 10.5, up), mix(44.5, 30, up)], (1.75 + 0.08 * shiver) * up, mix(6, 8, up)] : undefined,
+  });
+});
+
+// ---- A sneeze ----
+
+/** It breathes in, and in, and sneezes: the head goes down with it, the hat hops, and the ahoge springs. Then it stands
+ *  as ever at once: nothing of its hair or cape moves after that, only what it blew out goes. */
+const INHALES = [0, 0.05, 0.1, 0.08, 0.06, 0.1, 0.15, 0.2, 0.22, 0.24, 0.24];
+/** The sneeze itself, for each frame: how deep it bows, how far down it goes and how high the hat is. */
+const BOWS = [[1, 2, 3], [1, 2, 4], [0.5, 1, 2]];
+const sneeze = frames(26, i => {
+  const after = i - INHALES.length, [bows, bob, tipped] = BOWS[after] ?? [0, 0, 0], still = { swing: 0 };
+  const paper = figure({
+    face: i < 1 ? undefined : i < 3 || (i > 4 && i < 11) ? "yawn" : after < 7 ? "shut" : undefined,
+    back: (INHALES[i] ?? 0) - 0.3 * bows, lean: 0.12 * bows, bob, staffBob: 0, turn: 0, cape: still, locks: still, tipped,
+    ahoge: after >= 0 ? Math.round(3 * Math.cos(after * 1.5) * Math.max(0, 1 - after / 12)) : -Math.round(INHALES[i] * 8),
+  });
+  // What it blew out.
+  if (after >= 0 && after < 7) for (const [far, off, size] of [[0, 0, 2.2], [3, -2, 1.6], [3.5, 2, 1.7], [6, 0.5, 1.4], [7, -3, 0.9], [8, 3, 0.9]]) {
+    const r = size * (1.1 - after * 0.14);
+    if (r > 0.35) paper.lay(ellipse(33 + far * (0.6 + after * 0.22) + after * 1.6, 35 + off * (0.7 + after * 0.2) - after * 0.4, r, r, () => (after < 4 ? "=" : "~")));
+  }
+  return paper;
+});
+
+// ---- Its staff thrown up, spinning ----
+
+/** The staff about its own middle. */
+const MIDDLE = [36, 36];
+const TWIRL = 30, THROWN = [6, 22];
+const twirl = frames(TWIRL, (i, t) => {
+  const [from, to] = THROWN, at = part01(i, from, to);
+  if (i < from) return figure({ bob: [0, 1, 3, 4, 2, 0][i], staffBob: [0, 1, 3, 4, 1, -4][i], face: i > 3 ? "up" : undefined, turn: TURN * t, ...(i === 5 ? { lift: 0 } : {}) });
+  if (i >= to) return figure({ bob: [0, 2, 3, 2, 1, 0, 0, 0][i - to], staffBob: [-2, 2, 3, 2, 1, 0, 0, 0][i - to], face: i < to + 7 ? "happy" : undefined, turn: TURN * t, ahoge: [1, -2, 1, 0][i - to] ?? 0 });
+  const high = Math.round(4 + 96 * at * (1 - at)), paper = new Paper();
+  // Behind it, two whole turns.
+  paper.lay(shifted(turned(planted, 2 * TURN * at, MIDDLE), 1, -high));
+  if (i % 2) for (const side of [0, Math.PI]) { const a = 2 * TURN * at + side - Math.PI / 2; paper.write(Math.round(MIDDLE[0] + 1 + 27 * Math.cos(a)) - 1, Math.round(MIDDLE[1] - high + 27 * Math.sin(a)) - 1, [" K ", "K&K", " K "]); }
+  return paper.lay(figure({ empty: true, face: at > 0.12 && at < 0.9 ? "up" : undefined, back: 0.14 * Math.sin(Math.PI * at), turn: TURN * t }));
+});
+
+// ---- On the ground, its legs crossed ----
+
+const LOW_DOWN = 12;
+/** Sitting there: the skirt over its knees, its shins crossed before it. */
+function crossed({ breath = 0, nap = 0, face, t = 0, ahoge = 0, drop = LOW_DOWN, back = 0 } = {}) {
+  const paper = grounded(figure({ limbs: {}, empty: true, bob: drop, breath, face, ahoge, back, turn: TURN * t, cape: { blown: 2, swing: 0.4 }, locks: { swing: 0.5 } }));
+  const shin = (knee, ankle) => limb([[...knee, 2.3], [mix(knee[0], ankle[0], 0.45), mix(knee[1], ankle[1], 0.45), 1.8], [...ankle, 1]], (side, along) => (Math.abs(side) > 0.55 === ankle[0] > knee[0] ? "h" : "p"));
+  // The far one first, its foot before the other knee; both feet on the ground.
+  paper.put(shin([10, GROUND - 7], [27, GROUND - 2]));
+  paper.put(shifted(paperOf(["vv...", "vdvv.", ".ddvv"]), 27, GROUND - 3));
+  paper.put(shin([36, GROUND - 7], [18, GROUND - 2])).put(shifted(paperOf(["...vv", ".vvdv", "vvdd."]), 14, GROUND - 3));
+  return paper;
+}
+const cross = frames(24, (i, t) => crossed({ t, breath: i % 12 > 5 ? 1 : 0, face: i === 7 || i === 8 ? "shut" : i > 14 && i < 21 ? "happy" : undefined }));
+const downOn = [...letGo, ...[3, 6, 9].map(drop => crouching(drop, { empty: true })), crossed({ drop: LOW_DOWN + 1, face: "shut" }), crossed()];
+/** A book small enough for one hand. */
+const TINY = [".UUU.UUU.", "rU--k--Ur", "rUUUkUUUr", "rU--k--Ur", "rrrrrrrrr"];
+const TINY_PAGES = [["....##", "....#S#", "....#S#", "....##"], ["...#", "...#", "...#", "...#"], [".##", "#S#", "#S#", ".##"]];
+const withBook = (t, page, more) => {
+  const paper = crossed({ t, face: "down", ...more }), y = 51 + (more?.breath ?? 0);
+  // In its hand, over its knee.
+  paper.put(shifted(paperOf(TINY), 33, y)).write(35, y + 4, ["og", "gg"]);
+  if (page !== undefined) paper.write(34, y - 1, TINY_PAGES[page]);
+  return paper;
+};
+const tiny = frames(36, (i, t) => withBook(t, [20, 21, 22].includes(i) ? i - 20 : undefined, { breath: i % 12 > 5 ? 1 : 0, face: i === 9 || i === 10 ? "shut" : i > 26 && i < 33 ? "happy" : "down" }));
+/** Out of the same light the staff goes in. */
+const twinkle = (paper, x, y, t) => {
+  for (let i = 0; i < 8; i++) {
+    const a = i * 2.4, r = 2 + 8 * t;
+    paper.write(Math.round(x + r * Math.cos(a)) - 1, Math.round(y + r * 0.8 * Math.sin(a)) - 1, t < 0.6 && i % 2 ? [" K ", "K&K", " K "] : [" & "]);
+  }
+  return paper;
+};
+const takeOut = [0, 0.35, 0.7].map((t, i) => twinkle(i < 2 ? crossed() : withBook(0), 37, 52, t));
+
+// ---- The field of flowers ----
+
+/** Petals' colours: light, and in the shade. */
+const PETALS = [["5", "1"], ["1", "2"], ["5", "3"], ["3", "4"]];
+/** An open flower there, seen from a little above, as wide as `r` to each side: five petals round its heart. */
+function flower(paper, x, y, r, kind) {
+  const [light, shade] = PETALS[kind % PETALS.length], turned = kind * 1.7, flat = 0.62;
+  const edge = a => r * (0.6 + 0.4 * Math.abs(Math.cos(2.5 * (a - turned))));
+  for (let dy = -Math.ceil(r); dy <= Math.ceil(r) + 1; dy++) for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx++) {
+    if (y + dy > GROUND) continue;
+    const far = Math.hypot(dx, dy / flat), a = Math.atan2(dy / flat, dx);
+    if (far > edge(a)) {
+      // Its shadow on those behind and under it.
+      if (r > 2.5 && Math.hypot(dx, (dy - 1) / flat) <= edge(Math.atan2((dy - 1) / flat, dx))) paper.set(x + dx, y + dy, "4");
+      continue;
+    }
+    const between = r > 3.5 && far > r * 0.3 && Math.abs(Math.cos(2.5 * (a - turned))) < 0.28;
+    paper.set(x + dx, y + dy, r > 4 && dx === 0 && dy === 0 ? "6" : r > 1.5 && far < r * 0.3 ? "2" : between || (r > 2 && dy > r * 0.36) ? shade : light);
+  }
+}
+/** The field's middle and how far it goes to each side, and how far back. */
+const MIDST = 24, WIDE = 67, DEEP = 17;
+/** Smooth chance over the ground, in patches that wide and high. */
+const patches = (x, y, wide, high, seed) => {
+  const u = x / wide, v = y / high, i = Math.floor(u), j = Math.floor(v), at = (di, dj) => scattered(i + di + seed, j + dj - seed), s = w => w * w * (3 - 2 * w);
+  return mix(mix(at(0, 0), at(1, 0), s(u - i)), mix(at(0, 1), at(1, 1), s(u - i)), s(v - j));
+};
+/** The furthest row of it over there: ragged, and it ends softly at the sides. */
+const horizon = x => GROUND - DEEP * Math.sqrt(Math.max(0, 1 - Math.abs((x - MIDST) / WIDE) ** 9)) + 2.5 * patches(x, 0, 7, 1, 5);
+/** The flowers in it, from the furthest: small ones close together there, and large open ones in front. */
+const FIELD = [
+  ...Array.from({ length: 330 }, (_, i) => {
+    const near = (i / 330) ** 0.8;
+    return { x: MIDST + (scattered(i, 3) * 2 - 1) * WIDE, y: GROUND - DEEP + 1 + near * (DEEP - 3), r: 0.6 + 2 * near * (0.5 + 0.5 * scattered(i, 9)), kind: Math.floor(scattered(i, 6) * 12) };
+  }),
+  ...Array.from({ length: 12 }, (_, i) => ({ x: MIDST + ((i * 5) % 12 - 5.5) * 11.4 + 3 * scattered(i, 2), y: GROUND - 6 + 1.5 * scattered(i, 7), r: 3.6 + scattered(i, 4), kind: i * 3 + 1, front: Math.abs((i * 5) % 12 - 5.5) > 1 })),
+  ...Array.from({ length: 9 }, (_, i) => ({ x: MIDST + ((i * 4) % 9 - 4) * 14.5 + 4 * scattered(i, 5) - 2, y: GROUND - 2 + scattered(i, 8), r: 6.4 + 1.6 * scattered(i, 4), kind: [0, 2, 1][i % 3] + 4 * i, front: true })),
+].map(f => ({ ...f, late: Math.abs(f.x - MIDST) / WIDE }));
+const GARDEN = 56;
+const garden = frames(GARDEN, i => {
+  const t = i / GARDEN, up = part01(i, 5, 10) * (1 - part01(i, 44, 50)), wave = Math.sin(TURN * t * 5), paper = new Paper();
+  const raised = Math.round(7 * ease(part01(i, 1, 6)) * (1 - ease(part01(i, 48, 54))));
+  const ring = part01(i, 4, 14);
+  const field = front => {
+    // It opens from under its feet out to the sides, and goes the same way.
+    const opened = late => Math.min(1, Math.max(0, (i - 7 - late * 14) / 7)) * (1 - part01(i, 42 + late * 5, 49 + late * 5));
+    if (!front) for (let x = MIDST - WIDE; x <= MIDST + WIDE; x++) for (let y = Math.round(horizon(x)); y <= GROUND; y++) {
+      if (opened(Math.abs(x - MIDST) / WIDE) < 0.15 + 0.7 * scattered(x, y) || WIDE - Math.abs(x - MIDST) < 5 * scattered(y, x)) continue;
+      const grass = patches(x, y, 8, 2.4, 1), deep = patches(x, y, 6, 2, 8);
+      paper.set(x, y, grass > 0.72 ? (deep > 0.5 ? "6" : "7") : deep > 0.62 ? "4" : "3");
+    }
+    for (const { x, y, r, kind, late, front: before } of FIELD) {
+      const size = r * opened(late), there = Math.round(x + (r / 4) * Math.sin(TURN * t * 3 - x / 14));
+      if (!!before !== front || size < 0.5 || y - size * 0.5 < horizon(x) || (!before && patches(x, y, 8, 2.4, 1) > 0.74)) continue;
+      flower(paper, there, Math.round(y), size, kind);
+    }
+  };
+  /** Light running out over the ground, with the flowers behind it. */
+  const spreads = front => {
+    if (ring > 0 && ring < 1) for (let j = 0; j < 220; j++) {
+      const a = (TURN * j) / 220;
+      if (Math.sin(a) >= 0 === front) paper.set(Math.round(24 + 68 * ring * Math.cos(a)), Math.min(GROUND, Math.round(GROUND - 3 + 4 * ring * Math.sin(a))), j % 3 ? "1" : "5");
+    }
+  };
+  /** Petals on the wind, up and round. */
+  const drift = front => {
+    for (let j = 0; j < 30; j++) {
+      if (j % 2 === (front ? 1 : 0)) continue;
+      const at = (t * 2.2 + j * 0.173) % 1, since = i - at * (GARDEN / 2.2);
+      if (since < 8 || since > 44) continue;
+      const x = Math.round(24 + 58 * Math.sin(j * 2.399) + 9 * Math.sin(TURN * at + j)), y = Math.round(GROUND - 6 - at * (48 + (j % 5) * 6)), [light, dark] = PETALS[j % 4];
+      if (at < 0.92) paper.write(x, y, Math.floor(at * 12 + j) % 3 === 0 ? [light] : Math.floor(at * 12 + j) % 3 === 1 ? [light + light, "." + dark] : ["." + light, light + dark]);
+    }
+  };
+  spreads(false); field(false); drift(false);
+  paper.lay(figure({
+    face: i > 3 && i < 18 ? "shut" : undefined, lift: raised, turn: TURN * t * 3,
+    flown: up > 0.1 ? 0.4 * up + 0.08 * wave : 0, tossed: up > 0.1 ? 0.45 * up + 0.1 * Math.sin(TURN * t * 5 - 1) : 0,
+  }));
+  if (i > 3 && i < 48) {
+    const eye = [40, 11 - raised], r = i >= 6 && i < 10 ? [5, 8, 6, 4][i - 6] : 2 + (i % 4 < 2 ? 1 : 0);
+    paper.lay(ellipse(...eye, 2, 2, () => "5"));
+    for (let j = 2; j <= r + 1; j++) for (const [dx, dy] of [[j, 0], [-j, 0], [0, j], [0, -j]]) paper.set(eye[0] + dx, eye[1] + dy, j > r - 1 ? "2" : "1");
+  }
+  field(true); spreads(true); drift(true);
+  return paper;
+});
+
 // ---- The sheet: each clip's frames, and how long one is shown. src/pet/moves.ts plays them. ----
 
 const clips = {
   walk: { ms: 60, step: STEP, frames: walk },
   stand: { ms: 170, frames: stand },
   blink: { ms: 170, frames: blink },
-  ...Object.fromEntries(Object.entries({ look: lookUp, high: lookHigh, ahead: lookAhead, low: lookDown })
+  ...Object.fromEntries(Object.entries({ look: lookUp, low: lookDown })
     .flatMap(([name, { in: there, on, out }]) => [[`${name}.in`, { ms: 55, frames: there }], [name, { ms: 110, frames: on }], [`${name}.out`, { ms: 80, frames: out }]])),
   start: { ms: 60, frames: start },
   run: { ms: 55, step: RUN_STEP, frames: run },
   crouch: { ms: 55, frames: crouch },
   rise: { ms: 90, frames: rise },
   fall: { ms: 80, frames: fall },
+  shoved: { ms: 70, frames: shoved },
   land: { ms: 60, frames: land },
   ...swinging(54, heldAt, 1),
   peek: { ms: 110, frames: peek },
@@ -795,7 +1044,17 @@ const clips = {
   "doze.in": { ms: 90, frames: nodOff },
   doze: { ms: 130, frames: doze },
   "doze.out": { ms: 80, frames: wakeUp },
+  "perch.in": { ms: 80, frames: sitDown },
+  perch: { ms: 110, frames: perch },
   spell: { ms: 70, frames: spell },
+  garden: { ms: 75, frames: garden },
+  stretch: { ms: 95, frames: stretch },
+  sneeze: { ms: 75, frames: sneeze },
+  twirl: { ms: 55, frames: twirl },
+  "crossed.in": { ms: 80, frames: downOn },
+  crossed: { ms: 130, frames: cross },
+  "tiny.in": { ms: 80, frames: [...downOn, ...takeOut] },
+  tiny: { ms: 120, frames: tiny },
   "pat.in": { ms: 70, frames: touched },
   pat: { ms: 70, frames: stroked },
 };

@@ -6,9 +6,10 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 /** A frame of the sheet, on the paper: the pet itself is in the middle 100 × 80 of it, standing on row
- *  87, the last of those; round that is room for effects. src/pet/size.ts has the same numbers. */
-const FRAME = { left: -22, top: -24, width: 144, height: 118 };
-const COLUMNS = 12;
+ *  87, the last of those; round that is room for effects, and below it for legs over an edge. src/pet/size.ts has the same numbers. */
+const FRAME = { left: -22, top: -24, width: 144, height: 130 };
+/** Wide enough for no side of a sheet to be over 4096, which is all some phones take. */
+const COLUMNS = 24;
 
 const here = name => new URL(`../src/pet/${name}`, import.meta.url);
 export const readPicture = name => readFileSync(here(name), "utf8").trimEnd().split(/\r?\n/);

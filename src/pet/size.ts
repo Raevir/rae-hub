@@ -3,9 +3,9 @@
 import { ABOVE, BODY } from "./moves";
 
 /** A frame of a sheet: the pet's body, and the room for effects on its left (and right) and above it
- *  (and a little below). scripts/pet-sheet.mjs has the same numbers. */
-export const FRAME = { width: 144, height: 118, left: 22, above: 32 };
-export const COLUMNS = 12;
+ *  (and below it, for legs over an edge). scripts/pet-sheet.mjs has the same numbers. */
+export const FRAME = { width: 144, height: 130, left: 22, above: 32 };
+export const COLUMNS = 24;
 
 /** The scale's ends, in tenths of the usual size. */
 const LEAST = 5, MOST = 20;

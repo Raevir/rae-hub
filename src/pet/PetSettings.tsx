@@ -37,7 +37,7 @@ interface ViewerProps {
 }
 
 /** An animation in its box, playing or a drawing at a time: from the one it was at, round and round. */
-function Viewer({ character, preview: { frames, drawings }, pixels, most, always, stepping, onStepping }: ViewerProps) {
+function Viewer({ character, preview: { frames, drawings, edge }, pixels, most, always, stepping, onStepping }: ViewerProps) {
   const [still, setStill] = useState(drawings[0]);
   const seen = useRef(still);
   const at = drawings.findIndex(({ cell }) => cell === still.cell), count = drawings.length;
@@ -72,7 +72,7 @@ function Viewer({ character, preview: { frames, drawings }, pixels, most, always
         className="flex items-end justify-center overflow-hidden rounded-xl bg-white/[0.03] ring-1 ring-white/[0.06] ring-inset"
         style={{ height: toCss((BODY.height + FRAME.above) * most) + PADDING * 2, minHeight: toCss(BODY.height * most) + PADDING * 2, paddingBlock: PADDING }}
       >
-        <Playing character={character} frames={frames} pixels={pixels} always={always} still={stepping ? still : undefined} seen={seen} />
+        <Playing character={character} frames={frames} pixels={pixels} always={always} edge={edge} still={stepping ? still : undefined} seen={seen} />
       </div>
     </div>
   );
@@ -119,10 +119,10 @@ export function PetSettings() {
         </div>
 
         <ul ref={list} aria-label="Animations" className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] @xl:col-start-1 @xl:row-span-2 @xl:row-start-1 @xl:grid @xl:min-h-0 @xl:content-start @xl:overflow-x-hidden @xl:overflow-y-auto @xl:overscroll-contain @xl:pr-2 @xl:[scrollbar-gutter:stable] @xl:[scrollbar-width:thin] @4xl:grid-cols-2">
-          {all.map(({ id, name, frames }) => (
+          {all.map(({ id, name, frames, edge }) => (
             <li key={id} className="min-w-0 shrink-0">
               <button type="button" aria-pressed={id === seen.id} onClick={() => setDoing(id)} className={tile(id === seen.id)}>
-                <Playing character={current} frames={frames} pixels={small} />
+                <Playing character={current} frames={frames} edge={edge} pixels={small} />
                 <span className="w-full truncate text-center">{name}</span>
               </button>
             </li>

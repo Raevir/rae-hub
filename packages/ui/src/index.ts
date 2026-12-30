@@ -13,7 +13,7 @@ export { PullDownPanel, TOP_BAR } from "./PullDownPanel";
 export { Switch } from "./Switch";
 export { Tabs, type TabItem } from "./Tabs";
 export { useDragScroll } from "./useDragScroll";
-export { PET_FLOOR, STILL_FLOOR } from "./petFloor";
+export { framedFloor, urgentFloor, LIT_FLOOR, PET_FLOOR, STILL_FLOOR } from "./petFloor";
 export { useStored } from "./useStored";
 export { ThumbHashImage } from "./ThumbHashImage";
 export { usePortal } from "./usePortal";

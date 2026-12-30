@@ -1,11 +1,11 @@
-// What the pet does to the things it can stand on (PET_FLOOR): they give under it, and rock when it
+// What the pet does to the things it can stand on (@reavir/ui's petFloor.ts): they give under it, and rock when it
 // runs into them. They're moved for a moment only, by a transform, so nothing else on the page is.
 
 /** The most one gives (CSS px) and tips (degrees) when it's landed on, and the same when it's nudged. */
 const DIP = 7, TIP = 4, PUSH = 11, ROCK = 7;
 /** How far it is each way, a part of the first, while it comes to rest. */
 const RINGS = [1, -0.55, 0.3, -0.15, 0.06];
-const LANDED_MS = 700, NUDGED_MS = 950;
+const LANDED_MS = 700, NUDGED_MS = 950, LIT_MS = 600;
 
 function rock(element: Element, ms: number, at: (ring: number) => Keyframe) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -17,6 +17,11 @@ function rock(element: Element, ms: number, at: (ring: number) => Keyframe) {
 export function landedOn(element: Element, picture: Element, side: number, hard: number) {
   rock(element, LANDED_MS, ring => ({ translate: `0 ${ring * DIP * hard}px`, rotate: `${ring * TIP * hard * side}deg` }));
   rock(picture, LANDED_MS, ring => ({ translate: `0 ${ring * DIP * hard}px` }));
+}
+
+/** A card's top edge lights up, more or less `hard`, and fades. */
+export function lit(light: Element, hard: number) {
+  light.animate([{ opacity: 0 }, { opacity: 0.4 + 0.6 * hard, offset: 0.15 }, { opacity: 0 }], { duration: LIT_MS, easing: "ease-out" });
 }
 
 /** Run into, by something going to the right (1) or the left (-1). */

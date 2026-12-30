@@ -73,8 +73,8 @@ function Rail({ current, home, onSettings }: { current: HubModule | null; home: 
         </RailItem>
       ))}
 
-      {/* The account, for the whole hub: at the bottom, out of the way. */}
-      <div className="mt-auto mb-3 flex w-full flex-col items-center lg:items-stretch">
+      {/* The account, for the whole hub: at the bottom, out of the way. The pet can be in the sidebar, standing on this. */}
+      <div data-pet-sidebar className="mt-auto mb-3 flex w-full flex-col items-center lg:items-stretch">
         <RailItem label="Settings" active={false} onClick={onSettings}>
           <SettingsIcon className="h-[22px] w-[22px]" />
         </RailItem>

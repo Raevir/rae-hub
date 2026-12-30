@@ -126,7 +126,7 @@ package under `packages/` and have both import it, instead of copying it:
   the screen; phones use `BottomSheet`), `Tabs` (a module's pages or a page's parts), `Segmented`
   (a choice between a few options side by side; `compact` beside a label), `useIsPhone` / `isTouch`,
   a form's look (`FIELD`, `NUMBER_FIELD`, `FIELD_HEADING`, and the buttons `PRIMARY_BUTTON`,
-  `PLAIN_BUTTON`, `DANGER_BUTTON`), `usePortal`, `useScrollLock` / `lockScroll`, and the loading line: `ActivityBar` with its count (`track`, `trackedFetch`, `useAnyActivity`,
+  `PLAIN_BUTTON`, `DANGER_BUTTON`), `useStored` (a choice kept on this device, the same in every component that uses it), `usePortal`, `useScrollLock` / `lockScroll`, and the loading line: `ActivityBar` with its count (`track`, `trackedFetch`, `useAnyActivity`,
   `useShownWhile`). The hub counts every request through its
   Supabase client and draws the line, so a module only needs `track()` for its other waits (e.g. a
   fetch to another site). Add to the package and export from `src/index.ts`.

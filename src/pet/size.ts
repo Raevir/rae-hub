@@ -37,7 +37,7 @@ export const bodySize = (pixels: number) => ({
 });
 
 /** The part of that with the figure in it, in its middle: what's tapped and picked up. */
-export const figure = (pixels: number) => ({ width: `${BODY.width * 0.56 * toCss(pixels)}px`, height: `${(BODY.height - ABOVE) * toCss(pixels)}px` });
+export const figure = (pixels: number, { width, height } = { width: BODY.width * 0.56, height: BODY.height - ABOVE }) => ({ width: `${width * toCss(pixels)}px`, height: `${height * toCss(pixels)}px` });
 
 /** One frame of a sheet, over the body's corner: more than the body all round. */
 export const frameStyle = (pixels: number) => ({

@@ -1,11 +1,12 @@
 // Draws a frame of a character's sheet on a canvas, in the screen's own pixels. Where a pixel of the
 // picture isn't a whole number of those, it's drawn larger first and then brought down: the pixels
 // stay even, with only a soft edge between them, instead of some being wider than others.
-import type { Character } from "./characters";
 import { COLUMNS, FRAME } from "./size";
 
+/** Whose sheet it is: a character's, or the shrine's gate's. */
+interface Drawn { sheet: string }
 const sheets = new Map<string, HTMLImageElement>();
-function sheetOf({ sheet }: Character) {
+function sheetOf({ sheet }: Drawn) {
   let image = sheets.get(sheet);
   if (!image) {
     image = new Image();
@@ -15,13 +16,13 @@ function sheetOf({ sheet }: Character) {
   return image;
 }
 
-interface Shown { character: Character; cell: number; pixels: number }
+interface Shown { character: Drawn; cell: number; pixels: number }
 /** What each canvas should show, or does. */
 const shown = new WeakMap<HTMLCanvasElement, Shown & { drawn: boolean }>();
 let large: HTMLCanvasElement | null = null;
 
 /** That place on the sheet, a pixel of it this many screen pixels; once the sheet is loaded. */
-export function drawFrame(canvas: HTMLCanvasElement, character: Character, cell: number, pixels: number) {
+export function drawFrame(canvas: HTMLCanvasElement, character: Drawn, cell: number, pixels: number) {
   const before = shown.get(canvas);
   if (before?.drawn && before.character === character && before.cell === cell && before.pixels === pixels) return;
   const image = sheetOf(character), drawn = image.complete && image.naturalWidth > 0;

@@ -18,7 +18,7 @@
     "desktop": "node scripts/install-desktop.mjs",
     "deploy": "npm run build && wrangler deploy && npm run announce-deploy",
     "announce-deploy": "node --env-file-if-exists=.env scripts/announce-deploy.mjs",
-    "pet": "node scripts/draw-pet.mjs && node scripts/draw-mage.mjs && node scripts/draw-mage.mjs bare",
+    "pet": "node scripts/draw-pet.mjs && node scripts/draw-mage.mjs && node scripts/draw-mage.mjs bare && node scripts/draw-kit.mjs",
     "secrets:tick": "node scripts/create-tick-secrets.mjs"
   },
   "dependencies": {

@@ -1,10 +1,10 @@
-// The hub's pet in its settings (components/Settings.tsx): which character it is, how
-// large, and everything it does, seen as they're changed, since the pet itself is under the sheet or
+// The hub's pet and the shrine's fox kit in the settings (components/Settings.tsx): how
+// large each is, and everything it does, seen as they're changed, since the pet itself is under the sheet or
 // on another page.
 import { Segmented, square, Switch, useDragScroll, useStored } from "@reavir/ui";
 import { useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "../components/icons";
-import { type Character, characterOf, CHOICES } from "./characters";
+import { type Character, characterOf, CHOICES, KIT, KIT_CARRYING } from "./characters";
 import { BODY, type Preview, previews } from "./moves";
 import { Playing } from "./Playing";
 import { FRAME, pixelsAt, pixelSteps, toCss } from "./size";
@@ -15,8 +15,13 @@ type Where = "everywhere" | "start";
  *  (it is, if not kept), on this device. */
 export const usePetChoice = () => useStored<{ character: string; scale: number; where?: Where; hat?: boolean }>("hub:pet", { character: CHOICES[0].id, scale: 1 });
 
-/** Every character's animations, the first of them standing. */
-const PREVIEWS = new Map(CHOICES.flatMap(c => (c.hatless ? [c, c.hatless] : [c])).map(character => [character, previews(character)]));
+/** The shrine's fox kit's scale, and whether it's there (it is, if not kept), on this device. */
+export const useKitChoice = () => useStored<{ scale: number; shown?: boolean }>("hub:kit", { scale: 1 });
+
+/** Every character's animations, the first of them standing. The kit's walk with the fortune is on its sheet too. */
+const PREVIEWS = new Map<Character, Preview[]>(CHOICES.flatMap(c => (c.hatless ? [c, c.hatless] : [c])).map(character => [character, previews(character)] as const).concat([
+  [KIT, [...previews(KIT), ...previews(KIT_CARRYING).filter(({ id }) => id === "walk").map(walk => ({ ...walk, id: "brings", name: "With a fortune" }))]],
+]));
 
 const TILE = "flex w-32 shrink-0 cursor-pointer flex-col items-center gap-2 overflow-hidden rounded-xl p-3 text-sm text-gray-100 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-300 sm:text-base @xl:w-full";
 const tile = (chosen: boolean) => `${TILE} ${chosen ? "bg-sky-400/15 ring-1 ring-sky-300/50 ring-inset" : "bg-white/[0.04] hover:bg-white/[0.08]"}`;
@@ -81,13 +86,17 @@ function Viewer({ character, preview: { frames, drawings, edge }, pixels, most, 
 /** Side by side where there's room: the animations on the left, scrolling by themselves; on phones
  *  they're a row that slides sideways. */
 export function PetSettings() {
-  const [choice, setChoice] = usePetChoice();
+  const [pet, setPet] = usePetChoice();
+  const [kit, setKit] = useKitChoice();
+  const [whose, setWhose] = useState<"pet" | "kit">("pet");
   const [doing, setDoing] = useState<string | null>(null);
   const [stepping, setStepping] = useState(false);
   const list = useDragScroll<HTMLUListElement>();
   const range = useMemo(() => pixelSteps(), []);
-  const pixels = pixelsAt(choice.scale, range);
-  const current = characterOf(choice);
+  const { scale } = whose === "kit" ? kit : pet;
+  const pixels = pixelsAt(scale, range);
+  const setScale = (to: number) => (whose === "kit" ? setKit({ ...kit, scale: to }) : setPet({ ...pet, scale: to }));
+  const current = whose === "kit" ? KIT : characterOf(pet);
   const all = PREVIEWS.get(current)!;
   const seen = all.find(({ id }) => id === doing) ?? all[0];
   const percent = `${Math.round((pixels / range.usual) * 100)}%`;
@@ -97,11 +106,17 @@ export function PetSettings() {
     <div className="@container h-full">
       <div className="grid gap-4 @xl:h-full @xl:grid-cols-[10rem_minmax(0,1fr)] @xl:grid-rows-[auto_minmax(0,1fr)] @xl:gap-x-6 @4xl:grid-cols-[20rem_minmax(0,1fr)]">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 @xl:col-start-2">
-          {CHOICES.length > 1 && (
-            <Segmented label="Character" value={current.id} onChange={character => setChoice({ ...choice, character })} options={CHOICES.map(({ id, name }) => [id, name])} />
+          {/* As high as the scale, which may be beside it. */}
+          <div className="flex min-h-11 items-center"><Segmented label="Pet" value={whose} onChange={setWhose} options={[["pet", characterOf(pet).name], ["kit", KIT.name]]} /></div>
+          {whose === "kit" ? <Switch checked={kit.shown ?? true} onChange={shown => setKit({ ...kit, shown })}>Shown</Switch> : (
+            <>
+              {CHOICES.length > 1 && (
+                <Segmented label="Character" value={current.id} onChange={character => setPet({ ...pet, character })} options={CHOICES.map(({ id, name }) => [id, name])} />
+              )}
+              <Segmented label="Shown on" value={pet.where ?? "everywhere"} onChange={where => setPet({ ...pet, where })} options={[["everywhere", "Everywhere"], ["start", "Start screen"]]} />
+              {CHOICES.find(({ id }) => id === current.id)!.hatless && <Switch checked={pet.hat ?? true} onChange={hat => setPet({ ...pet, hat })}>Hat</Switch>}
+            </>
           )}
-          <Segmented label="Shown on" value={choice.where ?? "everywhere"} onChange={where => setChoice({ ...choice, where })} options={[["everywhere", "Everywhere"], ["start", "Start screen"]]} />
-          {CHOICES.find(({ id }) => id === current.id)!.hatless && <Switch checked={choice.hat ?? true} onChange={hat => setChoice({ ...choice, hat })}>Hat</Switch>}
           <div className="flex min-w-56 flex-1 items-center gap-3">
             <label className="text-sm text-gray-100 sm:text-base" htmlFor="pet-scale">Scale</label>
             <input
@@ -111,7 +126,7 @@ export function PetSettings() {
               max={range.steps.length - 1}
               value={range.steps.indexOf(pixels)}
               aria-valuetext={percent}
-              onChange={e => setChoice({ ...choice, scale: range.steps[Number(e.target.value)] / range.usual })}
+              onChange={e => setScale(range.steps[Number(e.target.value)] / range.usual)}
               className={SLIDER}
             />
             <span className="w-12 text-right text-sm text-gray-100 tabular-nums sm:text-base">{percent}</span>

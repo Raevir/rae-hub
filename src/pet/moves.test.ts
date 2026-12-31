@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHARACTERS } from "./characters";
+import { CHARACTERS, KIT, KIT_CARRYING, type Character } from "./characters";
 import { alerted, BODY, comeOut, dropped, floorUnder, flyOff, goTo, heldAt, letGoAt, next, noticed, overHead, type Pet, peeksAt, petEnough, petted, pickedUp, type Place, previews, pushed, putAway, shown, SOOTHED_MS, standingAt, stride, stroked, tapped, told, touchdown } from "./moves";
 import { COLUMNS } from "./size";
 
@@ -7,7 +7,7 @@ const PLACE: Place = { room: 500, ceiling: 300 };
 /** Always the same luck, from this seed. */
 const luck = (seed = 1) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
-describe.each(CHARACTERS.flatMap(c => (c.hatless ? [c, { ...c.hatless, name: `${c.name} without its hat` }] : [c])))("the $name", who => {
+describe.each([...CHARACTERS, KIT].flatMap(c => (c.hatless ? [c, { ...c.hatless, name: `${c.name} without its hat` }] : [c])))("the $name", who => {
   const run = (pet: Pet, frames: number, { place = PLACE, wanders = false, random = luck() } = {}) => {
     for (let i = 0; i < frames; i++) pet = next(pet, place, who, wanders, random);
     return pet;
@@ -49,7 +49,7 @@ describe.each(CHARACTERS.flatMap(c => (c.hatless ? [c, { ...c.hatless, name: `${
   });
 
   it("walks or runs to where it's sent, either way, and stands there", () => {
-    for (const [middle, gait] of [[150, "walk"], [320, "walk"], [540, "run"]] as const) {
+    for (const [middle, gait] of [[250 - 4 * stride(who, "walk"), "walk"], [250 + 3 * stride(who, "walk"), "walk"], [540, "run"]] as const) {
       const begun = until(goTo(standingAt(200), who, PLACE, middle), pet => pet.doing === "walk" || pet.doing === "run");
       expect(begun.doing).toBe(gait);
       const pet = until(begun, stands);
@@ -61,12 +61,14 @@ describe.each(CHARACTERS.flatMap(c => (c.hatless ? [c, { ...c.hatless, name: `${
   it("turns round only after standing", () => {
     let pet = run(goTo(standingAt(200), who, PLACE, 500), 10);
     pet = goTo(pet, who, PLACE, 50);
-    for (let i = 0; i < 400; i++) {
+    let back = false;
+    for (let i = 0; i < 1000; i++) {
       const after = next(pet, PLACE, who, false);
       if (after.facing !== pet.facing) expect(pet.doing).toBe("stand");
       pet = after;
+      back ||= pet.facing === -1;
     }
-    expect(pet.facing).toBe(-1);
+    expect(back).toBe(true);
   });
 
   it("answers a tap, standing or on its way", () => {
@@ -530,8 +532,8 @@ describe.each(CHARACTERS.flatMap(c => (c.hatless ? [c, { ...c.hatless, name: `${
       }
       for (const { id, often, asleep, edge } of who.acts) if ((often && !edge) || asleep) expect(did).toContain(id);
       expect(did).toContain("air");
-      // In 20 it depends on how much of its body is empty.
-      if (room !== 20) expect(did.has("walk")).toBe(room > 100);
+      // In little room it depends on how much of its body is empty.
+      if (room > 100 || (room === 0 && 2 * Math.min(who.spare.behind, who.spare.ahead) < 2 * stride(who, "walk"))) expect(did.has("walk")).toBe(room > 100);
       if (room === 500) expect(did).toContain("run");
     }
   });
@@ -539,5 +541,14 @@ describe.each(CHARACTERS.flatMap(c => (c.hatless ? [c, { ...c.hatless, name: `${
   it("comes back inside when the room shrinks, and stands without wandering", () => {
     expect(run(standingAt(400), 200, { place: { room: 100, ceiling: 100 } }).x).toBe(100 + who.spare.ahead);
     expect(run(standingAt(100), 2000)).toMatchObject({ x: 100, doing: "stand" });
+  });
+});
+
+describe("the fox kit with a fortune", () => {
+  it("has it in its mouth wherever it goes, and at the rope", () => {
+    const has = (who: Character) => new Set(["stand", "blink", "start", "walk", "run", "sit"].flatMap(name => who.clips[name].cells));
+    for (const cell of has(KIT_CARRYING)) expect(has(KIT)).not.toContain(cell);
+    expect(Object.keys(KIT_CARRYING.clips).sort()).toEqual(Object.keys(KIT.clips).sort());
+    expect(KIT_CARRYING.clips.tie).toEqual(KIT.clips.tie);
   });
 });

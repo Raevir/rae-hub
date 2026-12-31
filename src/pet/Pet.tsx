@@ -1,10 +1,11 @@
 import { type MouseEvent, type PointerEvent, useEffect, useLayoutEffect, useRef } from "react";
 import { PET_FLOOR, STILL_FLOOR, useStored } from "@reavir/ui";
 import { useHost } from "../host";
-import { characterOf } from "./characters";
-import { ABOVE, alerted, aloft, BODY, comeOut, dropped, type Floor, flyOff, goTo, heldAt, letGoAt, next, noticed, overHead, Pet as State, peeksAt, petEnough, petted, pickedUp, type Place, pushed, putAway, shown, standingAt, stroked, tapped, told, touchdown, within } from "./moves";
+import { type Character, characterOf } from "./characters";
+import { ABOVE, alerted, aloft, BODY, comeOut, dropped, type Floor, flyOff, goTo, heldAt, letGoAt, next, noticed, overHead, Pet as State, peeksAt, petEnough, petted, pickedUp, type Place, pushed, putAway, shown, standingAt, stride, stroked, tapped, told, touchdown, within } from "./moves";
 import { usePetChoice } from "./PetSettings";
 import { drawFrame } from "./picture";
+import { present } from "./present";
 import { landedOn, lit, nudged } from "./wobble";
 import { bodySize, figure, frameStyle, pixelsAt, pixelSteps, toCss } from "./size";
 
@@ -53,10 +54,33 @@ const LIGHT = 96;
 /** Its corners are round: the pet's middle stays this far (CSS px) from its ends. */
 const corner = (element: Element, width: number) => { const radius = getComputedStyle(element).borderTopLeftRadius; return radius.endsWith("%") ? (parseFloat(radius) / 100) * width : parseFloat(radius); };
 
+/** The start screen's ground: above its version line. The shrine's gate stands on it too. */
+export const HOME_GROUND = "bottom-[calc(var(--safe-bottom)+3.25rem)] lg:bottom-[calc(var(--safe-bottom)+1.25rem)]";
+
+/** Somewhere one is sent for something: `to` that place (CSS px from the page's left, from where it is), where it
+ *  does `act`, facing that way, and `then`. It gives up after a while, and it's as if it had been there. */
+export interface Errand { to: (from: number) => number; act?: string; facing?: 1 | -1; then: () => void }
+const ERRAND_MS = 14_000;
+/** Near enough to bring something to, in the picture's pixels: half a stride of its run. */
+const THERE = 20;
+
 /** The hub's pet, unless it's only for the start screen (`home`) and this is another. */
 export function Pet({ home }: { home: boolean }) {
   const [choice] = usePetChoice();
-  return home || choice.where !== "start" ? <Going home={home} /> : null;
+  return home || choice.where !== "start" ? <Going home={home} character={characterOf(choice)} scale={choice.scale} name="Pet" /> : null;
+}
+
+/** Another one on the start screen, beside the pet: it stays on the ground, begins at `starts` (CSS px from the
+ *  page's left), and goes about its own business there, whatever is clicked or opens, or on an `errand`. */
+export function Companion(props: { character: Character; scale: number; name: string; starts: () => number; errand: Errand | null }) {
+  return <Going home {...props} />;
+}
+
+interface GoingProps {
+  home: boolean; character: Character; scale: number; name: string;
+  /** A Companion's. */
+  starts?: () => number;
+  errand?: Errand | null;
 }
 
 /** One pet over whatever screen is open, beside the hub's navigation, its ground at the bottom of the
@@ -70,7 +94,8 @@ export function Pet({ home }: { home: boolean }) {
  *  it can be dragged into the hub's sidebar and stays there, until it's dragged back. Its
  *  character and scale are in the settings (PetSettings). Moved without rendering again: it's a frame
  *  every 60 ms or less. */
-function Going({ home }: { home: boolean }) {
+function Going({ home, character, scale, name, starts, errand = null }: GoingProps) {
+  const grounded = !!starts;
   const ground = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -98,8 +123,6 @@ function Going({ home }: { home: boolean }) {
   const trail = useRef<{ x: number; y: number; at: number }[]>([]);
   /** A drag or petting ends with a click, which isn't a tap. */
   const notATap = useRef(false);
-  const [choice] = usePetChoice();
-  const character = characterOf(choice);
   const who = useRef(character);
   who.current = character;
   const { news } = useHost();
@@ -115,7 +138,9 @@ function Going({ home }: { home: boolean }) {
   const following = useRef(0);
   /** On desktop it's in one of two places, and stays in the one it was put in: the page, or the hub's sidebar. */
   const [sidebar, setSidebar] = useStored("hub:pet-sidebar", false);
-  const inSidebar = useRef(sidebar);
+  const inSidebar = useRef(sidebar && !grounded);
+  /** What it was sent for: since when, and whether it's there. */
+  const sent = useRef<{ errand: Errand; since: number; there: boolean } | null>(null);
   /** When it may next point out a card. */
   const alertAt = useRef(0);
   /** What there is to stand on is another now. */
@@ -163,6 +188,7 @@ function Going({ home }: { home: boolean }) {
 
   /** The sidebar, down to the account's part, when it's there and wide enough for the pet. */
   const sidebarBox = () => {
+    if (grounded) return null;
     const account = document.querySelector("[data-pet-sidebar]"), width = account?.closest("nav")?.getBoundingClientRect().width ?? 0;
     const { behind, ahead } = who.current.spare;
     return account && width >= (BODY.width - behind - ahead) * size.current ? { width, bottom: account.getBoundingClientRect().top } : null;
@@ -182,7 +208,8 @@ function Going({ home }: { home: boolean }) {
     state.current = { ...pet, x: pet.x + (was.left - now.left) / size.current, y: pet.y + (now.bottom - was.bottom) / size.current };
     lookAgain.current();
   };
-  const floorsHere = () => (inSidebar.current ? [] : [...document.querySelectorAll("[data-pet-floor]")]);
+  const dialogs = () => (grounded ? [] : [...document.querySelectorAll(DIALOG)]);
+  const floorsHere = () => (inSidebar.current || grounded ? [] : [...document.querySelectorAll("[data-pet-floor]")]);
 
   const draw = () => {
     const { x, y, facing } = state.current!;
@@ -219,6 +246,28 @@ function Going({ home }: { home: boolean }) {
     state.current = to;
   };
 
+  /** Sent for something: there once it can go, then what it's there for, and that's that. */
+  const onErrand = (now: number) => {
+    const on = sent.current, pet = state.current!;
+    if (!on) return;
+    const { errand: { to, act, facing, then }, since, there } = on, over = () => { sent.current = null; then(); };
+    if (now - since > ERRAND_MS) return over();
+    // Near enough already: it stops at the end of its stride.
+    if (!act && pet.doing === "walk" && pet.target !== null && Math.abs(pet.target - pet.x) <= THERE) state.current = { ...pet, target: null };
+    if (pet.doing !== "stand" || pet.goal || pet.sent || pet.wish.length) return;
+    if (there) return over();
+    const { left } = ground.current!.getBoundingClientRect(), pixel = size.current;
+    const going = goTo(pet, who.current, place.current, (to(left + (pet.x + BODY.width / 2) * pixel) - left) / pixel);
+    const away = going.target === null ? 0 : Math.abs(going.target - pet.x);
+    // For something it does there it goes as near as its strides get it.
+    if (away > (act ? stride(who.current, "walk") : THERE)) { if (pet.target === null) state.current = { ...going, hurry: true }; }
+    else if (!act) { state.current = { ...pet, target: null }; over(); }
+    else if (pet.target === null) {
+      on.there = true;
+      state.current = { ...pet, facing: facing ?? pet.facing, wish: [act] };
+    }
+  };
+
   /** The next frame now, and the ones after it each in its time. */
   const play = () => {
     clearTimeout(timer.current);
@@ -226,7 +275,7 @@ function Going({ home }: { home: boolean }) {
     const now = performance.now(), flying = aloft(state.current!);
     // Falling and swinging go by the clock: its frames are too short to come on time.
     const was = state.current!;
-    state.current = next(was, place.current, who.current, !still, Math.random, flying ? Math.min(40, now - played.current) : undefined);
+    state.current = next(was, place.current, who.current, !still && !sent.current, Math.random, flying ? Math.min(40, now - played.current) : undefined);
     const { on, hard } = touchdown(was, state.current, place.current);
     if (on >= 0 && boxes.current[on] && !isStill(elements.current[on])) {
       const element = elements.current[on], { left, right } = boxes.current[on], along = (state.current.x + BODY.width / 2 - left) / (right - left);
@@ -242,7 +291,8 @@ function Going({ home }: { home: boolean }) {
     const moving = state.current.doing === "walk" || state.current.doing === "run";
     // With reduced motion it only moves when it's sent somewhere or touched.
     if (still && state.current.doing === "stand") state.current.frame = 0;
-    if (!still && now >= alertAt.current) pointOut(now);
+    if (!still && !grounded && now >= alertAt.current) pointOut(now);
+    onErrand(now);
     draw();
     timer.current = window.setTimeout(play, shown(state.current, who.current).ms * (moving ? pace.current : 1));
   };
@@ -255,19 +305,19 @@ function Going({ home }: { home: boolean }) {
       const along = on < 0 ? 0 : (was!.x + BODY.width / 2 - place.current.floors![on].from) / (place.current.floors![on].to - place.current.floors![on].from);
       const under = on < 0 ? null : elements.current[on];
       const goal = was?.goal, towards = goal && elements.current[place.current.floors?.findIndex(f => f.height === goal.y) ?? -1];
-      const pixels = pixelsAt(choice.scale);
+      const pixels = pixelsAt(scale);
       drawnAt.current = pixels;
       size.current = toCss(pixels);
       pace.current = Math.min(1, Math.sqrt(pixels / pixelSteps().usual));
       layGround();
       Object.assign(body.current!.style, bodySize(pixels));
       Object.assign(picture.current!.style, frameStyle(pixels));
-      Object.assign(button.current!.style, figure(pixels));
-      const top = [...document.querySelectorAll(DIALOG)].at(-1);
+      Object.assign(button.current!.style, figure(pixels, who.current.figure));
+      const top = dialogs().at(-1);
       elements.current = inSidebar.current ? [] : top ? [top] : floorsHere();
       measure();
       const { room, floors = [] } = place.current;
-      state.current ??= standingAt(Math.max(0, Math.round(room / 2)));
+      state.current ??= standingAt(starts ? Math.round(within(spot({ clientX: starts(), clientY: 0 })[0] - BODY.width / 2, place.current, who.current.spare)) : Math.max(0, Math.round(room / 2)));
       // Another size: its middle stays where it is on the screen, and so does where it's going.
       if (before && before !== size.current) {
         const moved = (x: number) => Math.round(((x + BODY.width / 2) * before) / size.current - BODY.width / 2);
@@ -306,7 +356,7 @@ function Going({ home }: { home: boolean }) {
     const observer = new ResizeObserver(() => fit());
     /** What there is to stand on, whenever something on the page comes or goes. */
     const look = () => {
-      const top = [...document.querySelectorAll(DIALOG)].at(-1), before = elements.current;
+      const top = dialogs().at(-1), before = elements.current;
       if (top !== dialog.current?.element) {
         cancelAnimationFrame(following.current);
         dialog.current = top ? { element: top, top: NaN, steady: 0 } : null;
@@ -345,7 +395,7 @@ function Going({ home }: { home: boolean }) {
       for (const [name, on] of events) window.removeEventListener(name, on as EventListener, true);
       document.documentElement.removeEventListener("pointerleave", onMouseGone);
     };
-  }, [choice.scale, character]);
+  }, [scale, character]);
 
   useEffect(() => {
     played.current = performance.now();
@@ -361,9 +411,29 @@ function Going({ home }: { home: boolean }) {
     if (to.doing === "stand" || to.doing !== at.doing || to.act?.part !== at.act?.part) play();
   };
 
+  useEffect(() => {
+    sent.current = errand && { errand, since: performance.now(), there: false };
+    if (!errand) return;
+    // Whatever it's doing it gets up from.
+    const { x } = state.current!;
+    tell(goTo(state.current!, who.current, place.current, x + BODY.width / 2));
+  }, [errand]);
+
+  // The others on the page know where it is, and can tell it something.
+  useEffect(() => {
+    if (grounded) return;
+    present.middle = () => {
+      if (inSidebar.current || state.current!.peeking) return null;
+      const { left, right } = button.current!.getBoundingClientRect();
+      return (left + right) / 2;
+    };
+    present.tell = (what, x) => tell(told(state.current!, who.current, place.current, what, spot({ clientX: x, clientY: 0 })[0]));
+    return () => { present.middle = present.tell = undefined; };
+  }, []);
+
   // A new message at the bottom of the screen, in its middle; where that would cover it, it gets up on it.
   useEffect(() => {
-    if (news === heard.current) return;
+    if (grounded || news === heard.current) return;
     heard.current = news;
     if (!news) return;
     refit.current();
@@ -394,7 +464,7 @@ function Going({ home }: { home: boolean }) {
   /** Anywhere on the page: at home, where that does nothing else, it goes there; elsewhere it answers it. */
   const onPage = (event: globalThis.MouseEvent) => {
     const at = event.target as Element;
-    if (ground.current!.contains(at)) return;
+    if (grounded || ground.current!.contains(at)) return;
     // From the keyboard, or by the page itself: that's nowhere.
     if (!event.detail) {
       if (byKey()) tell(noticed(state.current!, who.current, place.current, ...middleOf(at)));
@@ -413,7 +483,7 @@ function Going({ home }: { home: boolean }) {
   /** The keyboard's focus goes somewhere (Tab, the arrows): its eyes follow. */
   const onFocus = (event: FocusEvent) => {
     const at = event.target;
-    if (at instanceof Element && byKey() && !ground.current!.contains(at)) tell(noticed(state.current!, who.current, place.current, ...middleOf(at), () => 0));
+    if (!grounded && at instanceof Element && byKey() && !ground.current!.contains(at)) tell(noticed(state.current!, who.current, place.current, ...middleOf(at), () => 0));
   };
   /** While something else on the page is dragged, it isn't in the way of where that's dropped. */
   const onPress = (event: globalThis.PointerEvent) => {
@@ -515,7 +585,7 @@ function Going({ home }: { home: boolean }) {
     // The pointer taken away by the system isn't let go anywhere.
     const side = event.type === "pointerup" && !inSidebar.current ? letGoAt(state.current!, who.current, place.current, ...spot(event)) : null;
     aside.current = false;
-    setSidebar(inSidebar.current);
+    if (!grounded) setSidebar(inSidebar.current);
     tell(side ? putAway(state.current!, side) : dropped(state.current!));
   };
   const onTap = (event: MouseEvent) => {
@@ -533,8 +603,8 @@ function Going({ home }: { home: boolean }) {
     // and open dropdowns are over it. At home the ground is above the version line.
     <div
       ref={ground}
-      className={`pointer-events-none fixed top-(--hub-top) right-0 left-(--hub-left) z-155 overflow-x-clip select-none [body:has([role=dialog])_&]:top-(--safe-top) [body:has([role=dialog])_&]:z-310
-        ${home ? "bottom-[calc(var(--safe-bottom)+3.25rem)] lg:bottom-[calc(var(--safe-bottom)+1.25rem)]" : "bottom-[calc(var(--safe-bottom)+var(--module-bottom-bar))]"}`}
+      className={`pointer-events-none fixed top-(--hub-top) right-0 left-(--hub-left) overflow-x-clip select-none ${grounded ? "z-140" : "z-155 [body:has([role=dialog])_&]:top-(--safe-top) [body:has([role=dialog])_&]:z-310"}
+        ${home ? HOME_GROUND : "bottom-[calc(var(--safe-bottom)+var(--module-bottom-bar))]"}`}
     >
       <div ref={light} aria-hidden className="absolute h-14 overflow-hidden opacity-0">
         {/* The blue of the mage's staff. */}
@@ -545,7 +615,7 @@ function Going({ home }: { home: boolean }) {
         {/* The figure itself; however small, a finger's width to tap (`before`). */}
         <button
           ref={button}
-          aria-label="Pet"
+          aria-label={name}
           onClick={onTap}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}

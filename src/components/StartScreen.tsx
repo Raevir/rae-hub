@@ -3,6 +3,7 @@ import { navigate } from "../router";
 import { useHost } from "../host";
 import { PET_FLOOR } from "@reavir/ui";
 import { headroom } from "../pet/size";
+import { Shrine } from "../shrine/Shrine";
 import { Badge } from "./Badge";
 import { ModuleIcon } from "./icons";
 import { scatter } from "./scatter";
@@ -12,7 +13,7 @@ import { Version } from "./Version";
 const SPOTS = scatter(modules.length);
 
 /** The hub's start: a picture per module, here and there on the page, and at the bottom, without the
- *  sidebar, which version this is. The pet goes about on all of it, the pictures too: over the highest and under the lowest there's
+ *  sidebar, which version this is, and the shrine on the ground. The pet goes about on all of it, the pictures too: over the highest and under the lowest there's
  *  room for one of the usual size. */
 export function StartScreen() {
   const { badges } = useHost();
@@ -45,6 +46,8 @@ export function StartScreen() {
           ))}
         </ul>
       </div>
+
+      <Shrine />
 
       <Version className="flex flex-wrap justify-center gap-x-3 px-4 pt-3 text-xs sm:text-sm lg:hidden" />
     </main>

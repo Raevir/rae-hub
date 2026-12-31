@@ -56,7 +56,7 @@ const FACES = {
   happy: ["HHHHHHH", "H#NTNT#", "#N#TT#N", "       ", "  !H!  "],
   wide: ["###HHH#", "#UnTTUn", "HUGTTUG", "NUnTTUn", "   kk", "   mm"],
   pout: ["##HHHH#", "HN#TT#N", "###TT##", "!!TTT!!N", " TTTT!NN", "  N##"],
-  dizzy: ["#H#HH#H#", "N#NTTN#N", "#N#TT#N#", "NTTTTHN", " mNmNm", "  mNm"],
+  dizzy: ["#H#HH#H#", "N#NTTN#N", "#N#TT#N#", "NTTTTHN", "  !m!"],
   down: ["HHHHHHH", "###TTT#", "HnGTTTG"],
   yawn: [...SHUT, "", "   mm", "   mm"],
   up: ["###HHH#", "#MnTNTn", "HUGTTTG", "NTTTTTH"],
@@ -177,18 +177,16 @@ const GRIP = [35.5, 44];
  * is held `lift` higher in the hand, leaning by `tilt` or turned by `swung`; or `empty`: no staff.
  * `flown`, `tossed`: how far up the cape and the hair fly, in radians; `billow`: how much wider the skirt's hem is,
  * full of air, as low as ever; `taut`: it's held by the cape.
- * `arm`: the arm that lies over its belly raised from there instead: its elbow on the picture, and how far the
- * forearm has turned up from lying there, in radians, and how long that is.
  * `ahoge`: how far that bends; by itself it goes a little with the hair. `hung`: all of it turned about a point, the angle and where; the legs are
  * drawn after that, or turning them would spoil the pumps, and the staff stays upright in the hand, as
  * it is on the picture.
  */
 function figure({
   feet, limbs, moved = 0, bob = 0, breath = 0, lift = 0, staffBob = bob, tilt = 0, swung = 0, empty = false, turn = 0, cape: caped = {}, locks = {},
-  ribbons = {}, face, lean = 0, back = 0, flown = 0, tossed = 0, billow = 0, tipped = 0, taut = false, hung, arm,
+  ribbons = {}, face, lean = 0, back = 0, flown = 0, tossed = 0, billow = 0, tipped = 0, taut = false, hung,
   ahoge = tossed > 0.9 ? 1 : tossed > 0.1 ? -Math.min(2, 4 * tossed) : sway(0.75, { turn, late: 1.9, ...locks }),
 }) {
-  const whole = new Paper(), paper = new Paper(), dressed = arm ? faced(face, ahoge, tipped).write(...WITHOUT_ARM) : faced(face, ahoge, tipped);
+  const whole = new Paper(), paper = new Paper(), dressed = faced(face, ahoge, tipped);
   const leaning = v => Math.round(lean * Math.max(0, 52 - v)) - Math.round(back * Math.max(0, 34 - v));
   const hang = part => (hung ? turned(part, ...hung) : part);
   const putLeg = which => {
@@ -243,20 +241,7 @@ function figure({
     return [x - moved - leaning(v) - sway(part01(v, 28, 38), { turn, late: 2, ...locks }), v];
   }));
   paper.lay(empty ? hand : glove, moved + leaning(GRIP[1]), bob);
-  if (arm) paper.put(raised([arm[0][0] + moved, arm[0][1] + bob], arm[1], arm[2], [16 + moved, 40 + bob]));
   return whole.lay(hang(paper));
-}
-/** The shirt, the cape's inside and the belt where that arm lies over them on the picture. */
-const WITHOUT_ARM = [14, 42, ["##fkJJUU", "#fk#JSUUU", "#fk#JJSSUU"]];
-/** Its glove open, seen from the palm, over the wrist. */
-const OPEN = paperOf([".v.v..", ".vovov", ".ooovo", ".oooo.", "..oo.."]);
-/** That arm up in front of it: the sleeve from under the collar's edge to the elbow and on to the wrist, as thin as the
- *  other one's, and its glove, open once it's up. */
-function raised(elbow, angle, long, shoulder) {
-  const wrist = [elbow[0] + long * Math.cos(angle), elbow[1] - long * Math.sin(angle)];
-  const paper = limb([[...shoulder, 1.4], [...elbow, 1.3], [...wrist, 1]], side => (side > 0.3 ? "J" : "U"));
-  if (angle < 1.1) return paper.put(ellipse(wrist[0] + 1.6 * Math.cos(angle), wrist[1] - 1.6 * Math.sin(angle), 1.7, 1.5, () => "o"));
-  return paper.put(shifted(OPEN, Math.round(wrist[0]) - 3, Math.round(wrist[1]) - 5));
 }
 /** The skirt from the waist down that much wider at its hem, round its middle, its sides curving up a little. */
 const billowing = (part, much) => (much ? part.bent((x, y) => {
@@ -387,7 +372,7 @@ const leansOut = i => ease(part01(i, 2, 8)) - ease(part01(i, 21, 27));
 const peeksWith = i => (i === 0 || i === 13 || i === 28 ? "shut" : undefined);
 /** From the side: its head first, the rest of it and its staff stay behind the edge. */
 const peek = frames(PEEKS, (i, t) => figure({
-  empty: true, lean: 0.04 + 0.07 * leansOut(i), face: peeksWith(i), breath: i % 10 > 4 ? 1 : 0, turn: TURN * t, locks: { blown: 2 * leansOut(i), swing: -0.6 },
+  empty: true, lean: 0.02 + 0.035 * leansOut(i), face: peeksWith(i), breath: i % 10 > 4 ? 1 : 0, turn: TURN * t, locks: { blown: leansOut(i), swing: -0.6 },
 }));
 /** From below: straight up, as far as `bob` lets it; as little as from the side, and only every other round. */
 const peekUp = frames(2 * PEEKS, (i, t) => figure({ empty: true, bob: 3 - Math.round(2 * leansOut(i)), face: peeksWith(i % PEEKS), turn: 2 * TURN * t, locks: { swing: -0.4 } }));
@@ -468,7 +453,7 @@ const glitter = (paper, x, y, t) => {
 };
 const open = [0, 0.35, 0.7].map((t, i) => glitter(i < 2 ? seated(0, { calm: (i + 1) / 3 }) : reading(0, undefined, "down"), 39, 30, t));
 
-/** The parts that move one after another as it lies down, each turning about where it's joined on. */
+/** The parts that turn by themselves as it sits on the ground, each about where it's joined on. */
 const HIPS = [22, 50], NECK = [20, 34], LOCKS = [13, 29], SHOULDER = [14, 43];
 const isHead = (x, y) => y <= 33;
 const headOf = (face, ahoge) => faced(face === "awake" ? undefined : face, ahoge).only(isHead);
@@ -477,91 +462,7 @@ const torsos = [0, 1, 2, 3].map(full => body.only((x, y) => !isHead(x, y) && !is
   const swelled = (full & 1 && y >= 36 && y < 43) || (full & 2 && y >= 43 && y < 48);
   return [swelled && x > 22 ? x - 1 : x, y];
 }));
-/** On its back this is how far the body and the head have turned, and where the hips are: they're lowest,
- *  on the staff, and the head a little up. Its hair and cape hang down off that. */
-const LAIN = { back: -1.35, nape: -1.4, hips: [31, 52] };
-/** A leg straight out to the right, as far as the ankle: thigh, knee and calf, light in front and dark
- *  behind as in the picture. */
-const STRAIGHT = paperOf([
-  "pppp.............",
-  "pppppppp.........",
-  "ppppppppppppppppp",
-  "hhhhhhhhhhhhhhhhh",
-]);
-/** Where the ankle is on that. */
-const STRAIGHT_ANKLE = [16, 2];
-/** A leg on its way there from hanging down, `t` from 0 to 1, with more and more to be seen of it. */
-function stretching(hip, ankle, t) {
-  const half = distance(hip, ankle) / 2, knee = joint(hip, ankle, mix(THIGH, half, t), mix(SHIN, half, t), 1);
-  const calf = [mix(knee[0], ankle[0], 0.4), mix(knee[1], ankle[1], 0.4)];
-  const [x, y] = ankle.map(Math.round), pump = pumpOf(knee, ankle), row = pump.findIndex(line => line.includes("h"));
-  const part = limb([[...hip, mix(1, 1.5, t)], [...knee, mix(1, 1.3, t)], [...calf, mix(1, 1.1, t)], [...ankle, 1]], side => (side < -0.1 ? "h" : "p"));
-  return part.write(x - pump[row].indexOf("h"), y - row, pump);
-}
-/**
- * On the staff, somewhere between sitting (all 0) and lying (all 1). `down`: how far the hips and the
- * staff have come; `back`, `nape`: how far the back and the head have; `near`, `far`: how far each foot
- * is on its way up onto the staff; `hair`, `cape`: how these hang, in radians; `full`: as `torsos` has it.
- */
-function reclined({ down, back, nape, near, far, hair: hairs = 0, cape: capes = 0, hover = 0, full = 0, face = "shut", ahoge = 0 }) {
-  const sunk = Math.round(mix(HOVER, -1, down) + hover), top = 41 + SEAT.y + sunk;
-  const hips = [Math.round(mix(HIPS[0], LAIN.hips[0], down)), Math.round(mix(HIPS[1], LAIN.hips[1], down)) + sunk];
-  const off = [hips[0] - HIPS[0], hips[1] - HIPS[1]];
-  /** Where a joint of the upright figure is now, and a part of it turned about that. */
-  const at = (point, angle, about = HIPS, by = off) => turnedAt(point, angle, about).map((v, i) => v + by[i]);
-  const placed = (part, angle, joint, to) => shifted(turned(part, angle, joint), to[0] - joint[0], to[1] - joint[1]);
-  const neck = at(NECK, LAIN.back * back), head = at(LOCKS, LAIN.nape * nape, NECK, [neck[0] - NECK[0], neck[1] - NECK[1]]);
-  const pole = new Paper().lay(level, SEAT.x, SEAT.y + sunk);
-  const strands = placed(hair, hairs, LOCKS, head), cloth = placed(cape, capes, SHOULDER, at(SHOULDER, LAIN.back * back));
-  // Each foot from where it hangs, up over the staff and along it.
-  const lying = (which, x, [out, up], t) => {
-    const [, , sat] = dangling(0)[which][0], to = [hips[0] + out, top - up];
-    if (t === 1) return shifted(STRAIGHT, to[0] - STRAIGHT_ANKLE[0], to[1] - STRAIGHT_ANKLE[1]).write(to[0], to[1] - 2, PUMPS[-90]);
-    // The far one comes to lie a little over the near one, all of it.
-    const [hx, hy] = at([x, 50], LAIN.back * back);
-    return stretching([hx, hy - t * up], [mix(sat[0], to[0], t), mix(sat[1] + sunk, to[1], t) - 5 * Math.sin(Math.PI * t)], t);
-  };
-  const paper = new Paper(), behind = back > 0.55;
-  if (behind) paper.lay(cloth).lay(strands);
-  paper.lay(pole);
-  paper.put(lying("far", 24, [23, 3], far)).put(lying("near", 23, [17, 0], near));
-  if (!behind) paper.lay(cloth);
-  const trunk = placed(torsos[full], LAIN.back * back, HIPS, hips);
-  // Turned that far, its outline has gaps along the top.
-  if (behind) paper.put(trunk);
-  else paper.lay(trunk);
-  paper.lay(placed(headOf(face, ahoge), LAIN.nape * nape, NECK, neck));
-  return behind ? paper : paper.lay(strands);
-}
-/** Lying there: how its hair and cape hang, swinging a little with the staff; and it breathes. */
-const HANGING = { hair: -0.25, cape: -0.45 };
-const asleep = { down: 1, back: 1, nape: 1, near: 1, far: 1, ...HANGING };
-const sleep = frames(30, (i, t) => {
-  const swing = 0.07 * Math.sin(TURN * t - 1);
-  const paper = reclined({
-    ...asleep, hover: 1.2 * Math.sin(TURN * t), hair: HANGING.hair + swing, cape: HANGING.cape + swing / 2, ahoge: i >= 8 && i < 18 ? -1 : 0,
-    full: (i >= 4 && i < 16 ? 1 : 0) + (i >= 6 && i < 19 ? 2 : 0),
-  });
-  shimmer(paper, (t * 2) % 1, -4, 56);
-  sleepy(paper, 2, 22, t);
-  return paper;
-});
-/** Sitting, it nods, yawns, and leans back: the back first and the head after it, chin down until then,
- *  a foot up and then the other. The staff gives under it, and hair and cape swing out last. */
-const drowsy = [[0.04, "shut"], [0.1, "shut"], [0, "yawn"], [-0.06, "yawn"], [-0.06, "yawn"], [0, "shut"]].map(([nod, face]) =>
-  reclined({ down: 0, back: Math.max(0, -nod), nape: -nod * 1.6, near: 0, far: 0, face }));
-const leanBack = frames(15, i => {
-  const t = (i + 1) / 15, over = (from, to) => ease(part01(t, from, to));
-  const back = over(0, 0.68), nape = over(0.22, 0.82) - 0.12 * Math.sin(Math.PI * part01(t, 0, 0.45));
-  const settled = part01(t, 0.6, 1), swings = Math.sin(settled * TURN) * (1 - settled);
-  return reclined({
-    down: over(0.05, 0.72), back, nape, near: over(0.1, 0.6), far: over(0.3, 0.8),
-    hover: 2.6 * swings, hair: HANGING.hair * over(0.2, 0.7) + 0.5 * swings, cape: HANGING.cape * over(0.2, 0.7) + 0.3 * swings,
-  });
-});
-const lieDown = [...drowsy, ...leanBack];
-
-// ---- Dozing on the ground, against the staff ----
+// ---- Asleep on the ground, against the staff ----
 
 /** Half as wide as a leg is drawn up in front of it: at the hip, the knee, the calf and the ankle. */
 const DRAWN_UP = [2.1, 1.7, 1.5, 1];
@@ -604,7 +505,7 @@ function sunkDown({ drop = SAT, out = 1, nod = 0, full = 0, face = "shut", ahoge
 /** Its head against the staff. */
 const RESTS = 0.34;
 /** Two breaths; in the second one its head slips, and it nestles up to the staff again. */
-const doze = frames(60, (i, t) => {
+const sleep = frames(60, (i, t) => {
   const breath = i % 30;
   const paper = sunkDown({
     nod: [0.4, 0.46, 0.46, 0.38, 0.28, 0.28][Math.floor((i - 42) / 2)] ?? RESTS,
@@ -765,7 +666,7 @@ function vanishing(t) {
   return paper;
 }
 /** It lets go of its staff, which goes: the start of everything it does without one. Backwards it comes back. */
-const letGo = frames(9, i => vanishing(i / 8).lay(figure({ empty: true, face: i > 1 && i < 8 ? "happy" : undefined })));
+const letGo = frames(9, i => vanishing(i / 8).lay(figure({ empty: true })));
 
 // ---- Sitting on the edge of a card ----
 
@@ -773,7 +674,7 @@ const letGo = frames(9, i => vanishing(i / 8).lay(figure({ empty: true, face: i 
 const EDGE = 16;
 /** Sitting as it does on the staff, on that edge, `drop` lower. */
 const onEdge = (t, { calm, drop = 0, ...more } = {}) => shifted(figure({ limbs: dangling(t, calm), empty: true, turn: TURN * t, ...more }), 0, EDGE + drop);
-const perch = frames(24, (i, t) => onEdge((t * 2) % 1, { face: i === 9 || i === 10 ? "shut" : i > 13 && i < 21 ? "happy" : undefined, breath: i % 12 > 5 ? 1 : 0 }));
+const perch = frames(24, (i, t) => onEdge((t * 2) % 1, { face: i === 9 || i === 10 ? "shut" : undefined, breath: i % 12 > 5 ? 1 : 0 }));
 const sitDown = [...letGo, crouching(3, { empty: true }), crouching(6, { empty: true }), onEdge(0, { drop: -5, tossed: 0.2 }), onEdge(0, { drop: 1, face: "shut" }), onEdge(0)];
 
 // ---- Its head petted ----
@@ -834,18 +735,6 @@ const spell = frames(32, i => {
   return paper;
 });
 
-// ---- Stretching ----
-
-/** Up from its sleep: a yawn, then up on its toes, that arm as high as it goes and the other on the staff, and down again, awake. */
-const stretch = frames(26, (i, t) => {
-  const up = ease(part01(i, 4, 11)) * (1 - ease(part01(i, 19, 24))), shiver = i > 11 && i < 18 && i % 2 ? 1 : 0;
-  return figure({
-    feet: up > 0.3 ? { far: [2, 0, 20], near: [-4, 0, 20] } : undefined, bob: -Math.round(2 * up), staffBob: 0, back: 0.1 * up,
-    face: i < 3 ? "shut" : i < 12 ? "yawn" : i < 21 ? "shut" : i < 24 ? "happy" : undefined, turn: TURN * t, ahoge: Math.round(2 * up) - shiver,
-    arm: up > 0.05 ? [[mix(14, 10.5, up), mix(44.5, 30, up)], (1.75 + 0.08 * shiver) * up, mix(6, 8, up)] : undefined,
-  });
-});
-
 // ---- A sneeze ----
 
 /** It breathes in, and in, and sneezes: the head goes down with it, the hat hops, and the ahoge springs. Then it stands
@@ -892,12 +781,12 @@ function crossed({ breath = 0, nap = 0, face, t = 0, ahoge = 0, drop = LOW_DOWN,
   const paper = grounded(figure({ limbs: {}, empty: true, bob: drop, breath, face, ahoge, back, turn: TURN * t, cape: { blown: 2, swing: 0.4 }, locks: { swing: 0.5 } }));
   const shin = (knee, ankle) => limb([[...knee, 2.3], [mix(knee[0], ankle[0], 0.45), mix(knee[1], ankle[1], 0.45), 1.8], [...ankle, 1]], (side, along) => (Math.abs(side) > 0.55 === ankle[0] > knee[0] ? "h" : "p"));
   // The far one first, its foot before the other knee; both feet on the ground.
-  paper.put(shin([10, GROUND - 7], [27, GROUND - 2]));
-  paper.put(shifted(paperOf(["vv...", "vdvv.", ".ddvv"]), 27, GROUND - 3));
-  paper.put(shin([36, GROUND - 7], [18, GROUND - 2])).put(shifted(paperOf(["...vv", ".vvdv", "vvdd."]), 14, GROUND - 3));
+  paper.put(shin([13.5, GROUND - 6], [25, GROUND - 2]));
+  paper.put(shifted(paperOf(["vv...", "vdvv.", ".ddvv"]), 25, GROUND - 3));
+  paper.put(shin([32, GROUND - 6], [20, GROUND - 2])).put(shifted(paperOf(["...vv", ".vvdv", "vvdd."]), 16, GROUND - 3));
   return paper;
 }
-const cross = frames(24, (i, t) => crossed({ t, breath: i % 12 > 5 ? 1 : 0, face: i === 7 || i === 8 ? "shut" : i > 14 && i < 21 ? "happy" : undefined }));
+const cross = frames(24, (i, t) => crossed({ t, breath: i % 12 > 5 ? 1 : 0, face: i === 7 || i === 8 ? "shut" : undefined }));
 const downOn = [...letGo, ...[3, 6, 9].map(drop => crouching(drop, { empty: true })), crossed({ drop: LOW_DOWN + 1, face: "shut" }), crossed()];
 /** A book small enough for one hand. */
 const TINY = [".UUU.UUU.", "rU--k--Ur", "rUUUkUUUr", "rU--k--Ur", "rrrrrrrrr"];
@@ -909,7 +798,7 @@ const withBook = (t, page, more) => {
   if (page !== undefined) paper.write(34, y - 1, TINY_PAGES[page]);
   return paper;
 };
-const tiny = frames(36, (i, t) => withBook(t, [20, 21, 22].includes(i) ? i - 20 : undefined, { breath: i % 12 > 5 ? 1 : 0, face: i === 9 || i === 10 ? "shut" : i > 26 && i < 33 ? "happy" : "down" }));
+const tiny = frames(36, (i, t) => withBook(t, [20, 21, 22].includes(i) ? i - 20 : undefined, { breath: i % 12 > 5 ? 1 : 0, face: i === 9 || i === 10 ? "shut" : "down" }));
 /** Out of the same light the staff goes in. */
 const twinkle = (paper, x, y, t) => {
   for (let i = 0; i < 8; i++) {
@@ -1037,18 +926,13 @@ const clips = {
   sit: { ms: 110, frames: sit },
   "read.in": { ms: 80, frames: [...mount, ...open] },
   read: { ms: 110, frames: read },
-  "sleep.in": { ms: 80, frames: [...mount, ...lieDown] },
+  "sleep.in": { ms: 90, frames: nodOff },
   sleep: { ms: 130, frames: sleep },
-  // Woken, it's up sooner than it lay down.
-  "sleep.out": { ms: 70, frames: [...mount, ...leanBack.filter((_, i) => i % 2 === 0)].reverse() },
-  "doze.in": { ms: 90, frames: nodOff },
-  doze: { ms: 130, frames: doze },
-  "doze.out": { ms: 80, frames: wakeUp },
+  "sleep.out": { ms: 80, frames: wakeUp },
   "perch.in": { ms: 80, frames: sitDown },
   perch: { ms: 110, frames: perch },
   spell: { ms: 70, frames: spell },
   garden: { ms: 75, frames: garden },
-  stretch: { ms: 95, frames: stretch },
   sneeze: { ms: 75, frames: sneeze },
   twirl: { ms: 55, frames: twirl },
   "crossed.in": { ms: 80, frames: downOn },

@@ -227,15 +227,6 @@ describe.each(CHARACTERS.flatMap(c => (c.hatless ? [c, { ...c.hatless, name: `${
     if (who.cross) expect(pushed({ ...pet, pokes: 2 }, who, PLACE, 1).wish).toEqual([who.cross]);
   });
 
-  it("stretches once it's up, but not when there's something else", () => {
-    if (!who.wakes) return;
-    for (const { id } of who.acts.filter(a => a.asleep)) {
-      const asleep: Pet = { ...standingAt(200), doing: "act", act: { id, part: "on", rounds: 1 } };
-      expect(until(tapped(asleep, who), p => p.act?.id !== id).act).toMatchObject({ id: who.wakes });
-      expect(until(told(asleep, who, PLACE, "error", 300), p => p.act?.id !== id).act?.id).toBe(who.told!.error);
-    }
-  });
-
   it("goes to an urgent card and points that out, unless it's busy", () => {
     if (!who.alerts) return;
     const card = { left: 300, right: 500, top: 150, bottom: 50 }, place: Place = { ...PLACE, quiet: true, floors: [{ from: 300, to: 500, height: 150 }] }, pet = standingAt(20);

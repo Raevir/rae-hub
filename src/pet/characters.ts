@@ -33,7 +33,7 @@ export const CHARACTERS: Character[] = [
     ],
   },
   {
-    id: "mage", name: "Mage", sheet: mage, ...mageSheet, spare: { behind: 28, ahead: 20 }, peeks: { from: 52, low: 30 }, cross: "pout", flies: "sit", wakes: "stretch", alerts: { on: ["startled", "low"], under: ["startled", "look"] }, notices: ["cheer", "spell"],
+    id: "mage", name: "Mage", sheet: mage, ...mageSheet, spare: { behind: 28, ahead: 20 }, peeks: { from: 50, low: 30 }, cross: "pout", flies: "sit", alerts: { on: ["startled", "low"], under: ["startled", "look"] }, notices: ["cheer", "spell"],
     looks: [{ does: "look", from: 14 }, { does: "perk", from: -20 }, { does: "low", from: -90 }],
     told: { success: "cheer", info: "perk", warning: "startled", error: "startled" }, head: { from: 32, to: 60, low: 34, high: 60 },
     acts: [
@@ -46,7 +46,6 @@ export const CHARACTERS: Character[] = [
       { id: "sneeze", name: "Sneezing", rounds: [1, 1], often: 1, whole: true },
       { id: "garden", name: "Flower field", rounds: [1, 1], often: 1, answer: STAFF, whole: true },
       { id: "spell", name: "Spell", rounds: [1, 1], often: 1, answer: STAFF, whole: true },
-      { id: "stretch", name: "Stretching", rounds: [1, 1], whole: true },
       { id: "pout", name: "Pouting", rounds: [1, 2], whole: true },
       { id: "look", name: "Looking up", rounds: [1, 1] },
       { id: "low", name: "Looking down", rounds: [1, 1] },
@@ -54,7 +53,7 @@ export const CHARACTERS: Character[] = [
       { id: "perk", name: "Curious", rounds: [1, 1], whole: true },
       { id: "startled", name: "Startled", rounds: [1, 1], whole: true },
       { id: "pat", name: "Petted", rounds: [1, 1], petted: true },
-      SLEEP, { id: "doze", name: "Dozing", rounds: [6, 15], asleep: true }, DIZZY,
+      { ...SLEEP, rounds: [6, 15] }, DIZZY,
     ],
   },
 ];

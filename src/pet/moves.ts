@@ -52,8 +52,6 @@ export interface Mover {
   looks?: { does: string; from: number }[];
   /** What it does when something on the page is clicked, short ones; without them, its answers to a tap. */
   notices?: string[];
-  /** What it does once it's up from its sleep. */
-  wakes?: string;
   /** What it does one after another on a card that needs seeing to, or under one. */
   alerts?: { on: string[]; under: string[] };
   /** What it does when the hub shows a message, by its kind. */
@@ -285,10 +283,8 @@ const aSleep = (who: Mover, random: () => number) => {
   return ways[Math.floor(random() * ways.length)].id;
 };
 const fallAsleep = (pet: Pet, who: Mover, random: () => number): Pet => begin({ ...pet, calm: 0 }, who, aSleep(who, random), random);
-/** Done with what it did: on to what it does next, or it stands (and goes where it was sent first). Up from
- *  its sleep with nothing else to do, it stretches. */
+/** Done with what it did: on to what it does next, or it stands (and goes where it was sent first). */
 const after = (pet: Pet, who: Mover, random: () => number): Pet =>
-  !pet.wish.length && !pet.goal && pet.target === null && who.wakes && isSleep(pet.act?.id, who) ? begin(pet, who, who.wakes, random) :
   pet.wish.length && !pet.goal ? begin({ ...pet, wish: pet.wish.slice(1) }, who, pet.wish[0], random) : standing(pet, pet.pushed ? PUT_ROUNDS : between(REST_ROUNDS, random));
 const hop = (pet: Pet): Pet => ({ ...pet, doing: "crouch", frame: 0 });
 const falling = (pet: Pet): Pet => ({ ...pet, doing: "air", frame: 0, vx: 0, vy: 0, peak: pet.y, goal: null, trip: null });
